@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <!-- left -->
+  <label>MyTime Logo</label>
+  <label>Language</label>
+  <select><option>English</option><option>Español</option><option>中文</option></select>
+</header>
+
+<main>
+  <section class="card" id="login">
+    <div class="inner">
+      <p class="step">Step 1 of 2</p>
+      <h1 id="t1">Log in</h1>
+      <label for="user">Username</label>
+      <input class="field" type="text" id="user" autocomplete="username">
+      <label for="pass">Password</label>
+      <input class="field" type="password" id="pass" autocomplete="current-password">
+      <p class="right"><a href="#forgot">Forgot password?</a></p>
+      <button class="primary" id="loginBtn" type="button">Log in</button>
+      <p class="foot">Don’t have an account? <a href="#signup">Sign up</a></p>
+    </div>
+  </section>
+
+  <section class="card" id="2fa" hidden>
+    <div class="inner">
+      <p class="step">Step 2 of 2</p>
+      <h1 id="t2">Enter your code</h1>
+      <fieldset>
+        <legend class="legend">Get my code by</legend>
+        <label class="opt"><input type="radio" name="method" checked> Authenticator app</label>
+        <label class="opt"><input type="radio" name="method"> Text message (SMS)</label>
+        <label class="opt"><input type="radio" name="method"> Email</label>
+      </fieldset>
+      <label for="code">6-digit code</label>
+
+      <input class="field code" type="text" id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+      <div class="meta"><span>Code expires in x time</span><a href="#">Resend code</a></div>
+      <div class="alert" role="alert">Code is wrong or expired. Try again.</div>
+      <button class="primary" id="verifyBtn" type="button">Verify</button>
+      <a href="#login" class="back">Back to login</a>
+    </div>
+  </section>
+
+  <section class="card" id="signup" hidden>
+    <div class="inner">
+      <p class="step">Create your account</p>
+      <h1 id="t3">Sign up</h1>
+      <label for="su-user">Username</label>
+      <input class="field" type="text" id="su-user" autocomplete="username">
+      <label for="su-email">Email</label>
+      <input class="field" type="email" id="su-email" autocomplete="email">
+      <label for="su-pass">Password</label>
+      <input class="field" type="password" id="su-pass" autocomplete="new-password">
+      <label for="su-pass2">Confirm password</label>
+      <input class="field" type="password" id="su-pass2" autocomplete="new-password">
+      <button class="primary" id="signupBtn" type="button">Sign up</button>
+      <p class="foot">Already have an account? <a href="#login">Log in</a></p>
+    </div>
+  </section>
+
+  <section class="card" id="forgot" hidden>
+    <div class="inner">
+      <p class="step">Reset your password</p>
+      <h1 id="t4">Forgot password</h1>
+      <p class="step">Enter the email linked to your account and we’ll send you a link to reset your password.</p>
+      <label for="fp-email">Email</label>
+      <input class="field" type="email" id="fp-email" autocomplete="email">
+      <button class="primary" type="button">Send reset link</button>
+      <a href="#login">Back to login</a></p>
+    </div>
+  </section>
+</main>
+
+
+<script>
+(function(){
+  var views=['login','2fa','signup','forgot'];
+  function route(){
+    var h=location.hash.replace('#','');
+    if(views.indexOf(h)<0) h='login';
+    views.forEach(function(v){ document.getElementById(v).hidden = v!==h; });
+    window.scrollTo(0,0);
+  }
+  function go(h){ location.hash=h; }
+  document.getElementById('loginBtn').onclick=function(){ go('2fa'); };
+
+  document.getElementById('signupBtn').onclick=function(){ go('2fa'); };
+  
+  Array.prototype.forEach.call(document.querySelectorAll('a[href="#"]'),function(a){ a.onclick=function(e){e.preventDefault();}; });
+  
+  window.addEventListener('hashchange',route);
+  route();
+})();
+</script>
+</body>
+</html>
