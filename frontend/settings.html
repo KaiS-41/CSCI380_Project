@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Settings · MyTime</title>
+        <link rel="stylesheet" href="styles.css">
+    </head>
+    <body>
+        <div class="app">
+            <header class="topbar">
+                   <a class="brand" href="index.html" aria-label="MyTime home">
+                   MyTime<span></span> <!-- <span class="brand-mark" aria-hidden="true">✓</span>-->
+                </a>
+                <nav class="nav" aria-label="Main navigation">
+                    <a href="index.html">
+                        <span class="icon icon-calendar" aria-hidden="true"></span>Calendar
+                    </a>
+                    <a href="ai-chat.html">
+                        <span class="icon icon-chat" aria-hidden="true"></span>AI Chat
+                    </a>
+                    <a href="settings.html" aria-current="page">
+                        <span class="icon icon-settings" aria-hidden="true"></span>Settings
+                    </a>
+                    <a href="witnesses.html">
+                        <span class="icon icon-people" aria-hidden="true"></span>Witnesses
+                    </a>
+                    <a href="trash.html">
+                        <span class="icon icon-trash" aria-hidden="true"></span>Trash bin
+                    </a>
+                </nav>
+                <div class="account">
+                    <span class="avatar" aria-hidden="true">JD</span>
+                    <button type="button" aria-disabled="true" class="button quiet">Log out</button>
+                </div>
+            </header>
+            <main class="main settings">
+                <div class="page-heading">
+                    <div>
+                        <h1>Settings</h1>
+                      
+                    </div>
+                </div>
+                <div class="settings-grid">
+                    <section class="panel box settings-card">
+                        <h2>
+                            <span class="icon icon-calendar" aria-hidden="true"></span>Google Calendar
+                        </h2>
+                        <div class="settings-fields">
+                            <div class="row input-action">
+                                <input type="url" aria-label="iCal link or URL" placeholder="iCal link or URL">
+                                <button type="button" aria-disabled="true" class="button primary">Import</button>
+                            </div>
+                            <button type="button" aria-disabled="true" class="button ">Imported calendars</button>
+                            <button type="button" aria-disabled="true" class="button ">Sign in with Google (to save)</button>
+                        </div>
+                    </section>
+                    <section class="panel box settings-card">
+                        <h2>
+                            <span class="icon icon-target" aria-hidden="true"></span>Goals
+                        </h2>
+                        <div class="settings-fields">
+                            <div class="row goal-row">
+                                <input type="text" aria-label="Goal" placeholder="Goal">
+                                <input type="number" aria-label="Hrs" placeholder="Hrs">
+                                <button type="button" aria-disabled="true" class="button ">Priority ⌄</button>
+                            </div>
+                            <div class="row goal-row">
+                                <input type="text" aria-label="Goal" placeholder="Goal">
+                                <input type="number" aria-label="Hrs" placeholder="Hrs">
+                                <button type="button" aria-disabled="true" class="button ">Priority ⌄</button>
+                            </div>
+                            <button type="button" aria-disabled="true" class="button dashed">+ Add goal</button>
+                            <h3>AI can schedule events between</h3>
+                            <div class="row times">
+                                <button type="button" aria-disabled="true" class="button ">Start time ⌄</button>
+                                <span>to</span>
+                                <button type="button" aria-disabled="true" class="button ">End time ⌄</button>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="panel box settings-card">
+                        <h2>
+                            <span class="icon icon-bell" aria-hidden="true"></span>Notifications
+                        </h2>
+                        <div class="settings-fields">
+                            <div class="row two">
+                                <label class="check">
+                                    <input type="checkbox">Email
+                                </label>
+                                <label class="check">
+                                    <input type="checkbox">SMS
+                                </label>
+                            </div>
+                            <input type="tel" aria-label="Phone number" placeholder="Phone number">
+                            <button type="button" aria-disabled="true" class="button ">Notify me 30 min before ⌄</button>
+                            <label class="check">
+                                <input type="checkbox">Notify me when nudged
+                            </label>
+                        </div>
+                    </section>
+                    <section class="panel box settings-card">
+                        <h2>
+                            <span class="icon icon-tag" aria-hidden="true"></span>Labels (groups)
+                        </h2>
+                        <div class="settings-fields">
+                            <div class="row input-action">
+                                <input type="text" aria-label="Label name" placeholder="Label name">
+                                <label class="check">
+                                    <input type="checkbox" checked>Show
+                                </label>
+                            </div>
+                            <div class="row input-action">
+                                <input type="text" aria-label="Label name" placeholder="Label name">
+                                <label class="check">
+                                    <input type="checkbox" checked>Show
+                                </label>
+                            </div>
+                            <div class="row input-action">
+                                <input type="text" aria-label="Label name" placeholder="Label name">
+                                <label class="check">
+                                    <input type="checkbox" checked>Show
+                                </label>
+                            </div>
+                            <button type="button" aria-disabled="true" class="button dashed">+ New label (1–64 characters)</button>
+                        </div>
+                    </section>
+                    <section class="panel box settings-card">
+                        <h2>
+                            <span class="icon icon-sun" aria-hidden="true"></span>Appearance + language
+                        </h2>
+                        <div class="settings-fields">
+                            <div class="row two">
+                                <button type="button" aria-disabled="true" class="button tint">Light</button>
+                                <button type="button" aria-disabled="true" class="button ">Dark</button>
+                            </div>
+                            <button type="button" aria-disabled="true" class="button ">Language ⌄</button>
+                        </div>
+                    </section>
+                    <section class="panel box settings-card">
+                        <h2>
+                            <span class="icon icon-lock" aria-hidden="true"></span>Security
+                        </h2>
+                        <div class="settings-fields">
+                            <h3>2FA method</h3>
+                            <div class="row three">
+                                <button type="button" aria-disabled="true" class="button ">App</button>
+                                <button type="button" aria-disabled="true" class="button ">SMS</button>
+                                <button type="button" aria-disabled="true" class="button ">Email</button>
+                            </div>
+                            <button type="button" aria-disabled="true" class="button ">Change password</button>
+                        </div>
+                    </section>
+                </div>
+                <div class="save-settings">
+                    <button type="button" aria-disabled="true" class="button primary">Save</button>
+                </div>
+            </main>
+        </div>
+    </body>
+</html>
