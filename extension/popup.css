@@ -1,0 +1,165 @@
+/* MyTime popup styles. Chrome popups can be at most 800px wide and 600px tall. */
+:root {
+  --ink: #111111;
+  --muted: #52525b;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
+  --bg: #ffffff;
+  --radius: 8px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+  font-size: 14px;
+}
+
+body.popup { width: 360px; }
+
+h1, h2, p { margin: 0; }
+h1 { font-size: 17px; font-weight: 700; }
+h2 { font-size: 13px; font-weight: 600; }
+
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.bold { font-weight: 700; color: var(--ink); }
+
+/* Header */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.logo { font-weight: 700; font-size: 18px; }
+.icon-btn {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.icon-btn.spinning svg { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+/* Current task card */
+.card {
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card .btn { margin-top: 6px; }
+.card.center { align-items: center; text-align: center; gap: 8px; }
+
+/* Up next list */
+.section-label { color: var(--muted); font-weight: 500; font-size: 12px; margin-bottom: 2px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.list li:last-child { border-bottom: 0; }
+.list .time { width: 44px; flex: none; font-size: 12px; color: var(--muted); }
+.list .name { flex: 1; }
+.list .tag { font-size: 12px; color: var(--muted); }
+.list .empty { color: var(--muted); }
+
+/* Progress bar */
+.row-between { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; width: 0; background: var(--ink); border-radius: 999px; transition: width 0.3s; }
+
+/* Calendars */
+.calendars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+/* Buttons */
+.actions { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 8px; }
+.row .btn { flex: 1; }
+.btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-primary { background: var(--ink); color: #ffffff; border: 1px solid var(--ink); }
+.btn-outline { background: var(--bg); color: var(--ink); border: 1px solid var(--ink); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:focus-visible, .icon-btn:focus-visible, .link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.toast {
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+/* Footer */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+/* Options page */
+body.options { max-width: 520px; margin: 32px auto; padding: 0 16px; }
+.options h1 { font-size: 22px; margin-bottom: 4px; }
+.options form { display: flex; gap: 8px; margin: 16px 0; }
+.options input {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #a1a1aa;
+  border-radius: var(--radius);
+  font: inherit;
+}
+.options label { font-weight: 600; display: block; margin-top: 16px; }
