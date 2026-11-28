@@ -19,7 +19,7 @@ def main():
         "--mode",
         choices=SQL_FILES,
         required=True,
-        help="prod creates missing tables; dev drops and recreates the calendar tables and seeds mock data",
+        help="prod initializes the schema; dev resets MyTime tables and seeds mock data",
     )
     parser.add_argument("--reload", action="store_true", help="Reload Uvicorn when source files change")
     args = parser.parse_args()

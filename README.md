@@ -17,4 +17,4 @@ For a disposable development database, run:
 python -m backend.start --mode dev --reload
 ```
 
-**Dev mode drops the calendar and event tables before recreating them and loading mock data.** Use a development database URL. The launcher runs initialization in one transaction before Uvicorn starts. Uvicorn reloads do not rerun the SQL. To start the app against an already initialized database, run `python -m uvicorn backend.main:app`.
+**Dev mode drops the user, schedule, schedule calendar, schedule event, and witness grant tables before recreating them and loading mock data.** Use a development database URL. The launcher runs initialization in one transaction before Uvicorn starts. Uvicorn reloads do not rerun the SQL. To start the app against an already initialized database, run `python -m uvicorn backend.main:app`.
