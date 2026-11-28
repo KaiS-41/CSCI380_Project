@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar Importer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Import a calendar</h1>
+    <p class="hint">Paste an iCal link (https:// or webcal://). Events for the next 150 days are saved to the database. Every import creates a new entry, even for a link you've imported before.</p>
+
+    <div class="row">
+      <input id="url" type="url" placeholder="https://example.com/calendar.ics" autocomplete="off">
+      <button id="import">Import</button>
+    </div>
+    <p id="status" role="status"></p>
+
+    <h2>Saved events</h2>
+    <table>
+      <thead>
+        <tr><th>When</th><th>Title</th><th>Location</th><th>Calendar</th></tr>
+      </thead>
+      <tbody id="events"></tbody>
+    </table>
+    <p id="empty" class="hint" hidden>No events saved yet.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
