@@ -1,0 +1,140 @@
+
+
+<!-- Calendar page-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar · MyTime</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+       <a class="brand" href="index.html" aria-label="MyTime home">
+                   MyTime<span></span> <!-- <span class="brand-mark" aria-hidden="true">✓</span>-->
+                </a>
+      <nav class="nav" aria-label="Main navigation"><a href="index.html" aria-current="page"><span class="icon icon-calendar" aria-hidden="true"></span>Calendar</a><a href="ai-chat.html"><span class="icon icon-chat" aria-hidden="true"></span>AI Chat</a><a href="settings.html"><span class="icon icon-settings" aria-hidden="true"></span>Settings</a><a href="witnesses.html"><span class="icon icon-people" aria-hidden="true"></span>Witnesses</a><a href="trash.html"><span class="icon icon-trash" aria-hidden="true"></span>Trash bin</a></nav>
+      <div class="account"><span class="avatar" aria-hidden="true">JD</span><button type="button" aria-disabled="true" class="button quiet">Log out</button></div>
+    </header>
+    <main class="main index">
+      
+<div class="page-heading"><div><h1>Calendar</h1></div><div class="heading-actions"><button type="button" aria-disabled="true" class="button ">Save to Google Calendar</button><button type="button" aria-disabled="true" class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate schedule</button></div></div>
+<div class="calendar-layout">
+  <section class="panel calendar-panel" aria-label="Weekly calendar">
+    <div class="calendar-tools">
+      <div class="segmented" aria-label="Calendar view"><button type="button" aria-disabled="true" class="button ">Day</button><button type="button" aria-disabled="true" class="button chosen" aria-pressed="true">Week</button><button type="button" aria-disabled="true" class="button ">Month</button></div>
+      <div class="week-picker"><button type="button" aria-disabled="true" class="button arrow" aria-label="Previous week">‹</button><strong>Oct 12–18, 2026</strong><button type="button" aria-disabled="true" class="button arrow" aria-label="Next week">›</button></div>
+    </div>
+    <div class="calendar-scroll" role="region" aria-label="Days of the week" tabindex="0"><div class="week"><section class="day">
+      <h2><span>Mon</span><b>12</b></h2>
+      <div class="day-events"><article class="event work" style="--slot: 0">
+          <span class="event-time">9:00 AM</span>
+          <strong>Weekly planning</strong>
+          <span class="event-label">Work</span>
+        </article><article class="event personal suggested" style="--slot: 1">
+          <span class="event-time">11:00 AM</span>
+          <strong>Read 20 pages</strong>
+          <span class="event-label">Personal</span>
+        </article><article class="event health" style="--slot: 2">
+          <span class="event-time">3:00 PM</span>
+          <strong>Afternoon walk</strong>
+          <span class="event-label">Health</span>
+        </article></div>
+    </section><section class="day">
+      <h2><span>Tue</span><b>13</b></h2>
+      <div class="day-events"><article class="event work suggested" style="--slot: 0">
+          <span class="event-time">9:00 AM</span>
+          <strong>Deep work</strong>
+          <span class="event-label">Work</span>
+        </article><article class="event health" style="--slot: 2">
+          <span class="event-time">3:00 PM</span>
+          <strong>Strength training</strong>
+          <span class="event-label">Health</span>
+        </article></div>
+    </section><section class="day active-day">
+      <h2><span>Wed</span><b>14</b></h2>
+      <div class="day-events"><article class="event work selected" style="--slot: 0" aria-label="Selected event">
+          <span class="event-time">9:00 AM</span>
+          <strong>Project focus</strong>
+          <span class="event-label">Work</span>
+        </article><article class="event personal suggested" style="--slot: 1">
+          <span class="event-time">12:00 PM</span>
+          <strong>Lunch break</strong>
+          <span class="event-label">Personal</span>
+        </article><article class="event personal suggested" style="--slot: 3">
+          <span class="event-time">4:00 PM</span>
+          <strong>Review goals</strong>
+          <span class="event-label">Personal</span>
+        </article></div>
+    </section><section class="day">
+      <h2><span>Thu</span><b>15</b></h2>
+      <div class="day-events"><article class="event work" style="--slot: 0">
+          <span class="event-time">9:00 AM</span>
+          <strong>Team sync</strong>
+          <span class="event-label">Work</span>
+        </article><article class="event health" style="--slot: 2">
+          <span class="event-time">3:00 PM</span>
+          <strong>Yoga class</strong>
+          <span class="event-label">Health</span>
+        </article></div>
+    </section><section class="day">
+      <h2><span>Fri</span><b>16</b></h2>
+      <div class="day-events"><article class="event work suggested" style="--slot: 0">
+          <span class="event-time">9:00 AM</span>
+          <strong>Inbox catch-up</strong>
+          <span class="event-label">Work</span>
+        </article><article class="event work" style="--slot: 1">
+          <span class="event-time">12:00 PM</span>
+          <strong>Project review</strong>
+          <span class="event-label">Work</span>
+        </article><article class="event personal suggested" style="--slot: 3">
+          <span class="event-time">4:00 PM</span>
+          <strong>Plan next week</strong>
+          <span class="event-label">Personal</span>
+        </article></div>
+    </section><section class="day">
+      <h2><span>Sat</span><b>17</b></h2>
+      <div class="day-events"><article class="event health suggested" style="--slot: 1">
+          <span class="event-time">11:00 AM</span>
+          <strong>Morning hike</strong>
+          <span class="event-label">Health</span>
+        </article></div>
+    </section><section class="day">
+      <h2><span>Sun</span><b>18</b></h2>
+      <div class="day-events"><article class="event personal suggested" style="--slot: 1">
+          <span class="event-time">11:00 AM</span>
+          <strong>Weekly reset</strong>
+          <span class="event-label">Personal</span>
+        </article></div>
+    </section></div></div>
+    <div class="legend"><span><i></i>Google Calendar</span><span><i></i>AI suggestion</span><span><i></i>Selected event</span></div>
+  </section>
+  <aside class="calendar-sidebar">
+    <section class="panel box event-details">
+      <h2>Selected event</h2>
+      <strong class="event-name">Project focus</strong>
+      <p class="detail-line"><span class="icon icon-clock" aria-hidden="true"></span> Wed, Oct 14 · 9:00–10:00 AM</p>
+      <div class="label-picker"><button type="button" aria-disabled="true" class="button full"><span class="dot work-dot"></span> Work <span class="chevron">⌄</span></button></div>
+      <div class="row two"><label class="check"><input type="checkbox"> Done</label><button type="button" aria-disabled="true" class="button ">Notify ⌄</button></div>
+      <button type="button" aria-disabled="true" class="button full danger"><span class="icon icon-trash" aria-hidden="true"></span>Move to trash bin</button>
+    </section>
+    <section class="panel box labels">
+      <h2>Labels <span>Show / hide</span></h2>
+      <div class="label-item"><label class="check"><input type="checkbox" checked> Work</label><span class="dot work-dot"></span></div>
+      <div class="label-item"><label class="check"><input type="checkbox" checked> Health</label><span class="dot health-dot"></span></div>
+      <div class="label-item"><label class="check"><input type="checkbox"> Personal</label><span class="dot personal-dot"></span></div>
+    </section>
+    <div class="check-in"><span class="icon icon-check" aria-hidden="true"></span><span>Weekly check-in</span></div>
+  </aside>
+  <section class="panel progress-strip" aria-label="Weekly progress">
+    <div class="progress-text"><strong>6 of 10 tasks done</strong><small>This week</small></div>
+    <div class="progress-meter"><progress value="6" max="10" aria-label="Weekly tasks completed">60%</progress><span>60%</span></div>
+    <a href="ai-chat.html" class="button tint"><span class="icon icon-spark" aria-hidden="true"></span>Edit schedule with AI</a>
+  </section>
+</div>
+    </main>
+  </div>
+</body>
+</html>
