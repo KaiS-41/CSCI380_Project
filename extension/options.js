@@ -24,33 +24,14 @@ async function draw() {
   });
 }
 
-function showToast(text) {
-  toast.textContent = text;
-  toast.hidden = false;
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => (toast.hidden = true), 2500);
-}
-
-// A calendar link must start with http and either contain "ical" or end in .ics.
-function looksLikeCalendarLink(url) {
-  const lower = url.toLowerCase();
-  return lower.startsWith("http") && (lower.includes("ical") || lower.endsWith(".ics"));
-}
-
 document.getElementById("importForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = document.getElementById("icalUrl");
-  const url = input.value.trim();
-  if (!looksLikeCalendarLink(url)) {
-    input.setAttribute("aria-invalid", "true");
-    showToast("That doesn't look like a calendar link");
-    input.focus();
-    return;
-  }
-  input.removeAttribute("aria-invalid");
-  await api.addCalendar(url);
+  await api.addCalendar(input.value.trim());
   input.value = "";
-  showToast("Calendar imported");
+  toast.textContent = "Calendar imported";
+  toast.hidden = false;
+  setTimeout(() => (toast.hidden = true), 2500);
   draw();
 });
 
