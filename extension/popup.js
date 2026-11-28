@@ -15,27 +15,19 @@ function nowMinutes() {
   return d.getHours() * 60 + d.getMinutes();
 }
 
-// Pick the task for the "current task" card.
-// status is "now" (happening), "overdue" (not done and its end time has passed),
-// "next" (upcoming), or "over" (every task is done or past, so the day is over).
+// The task happening now, or the next task that isn't done yet.
 function pickCurrentTask(tasks) {
   const now = nowMinutes();
   const open = tasks.filter((t) => !t.done);
   const happening = open.find((t) => minutesOf(t.start) <= now && now < minutesOf(t.end));
-  if (happening) return { task: happening, status: "now" };
+  if (happening) return { task: happening, isNow: true };
   const upcoming = open.find((t) => minutesOf(t.start) > now);
-  if (!upcoming) return { task: null, status: "over" };
-  const overdue = open.find((t) => minutesOf(t.end) <= now);
-  if (overdue) return { task: overdue, status: "overdue" };
-  return { task: upcoming, status: "next" };
+  return { task: upcoming || open[0] || null, isNow: false };
 }
-
-const STATUS_LABELS = { now: "Now", overdue: "Overdue", next: "Next" };
 
 function syncText(lastSynced) {
   if (!lastSynced) return "Not synced yet";
   const secs = Math.max(0, Math.round((Date.now() - lastSynced) / 1000));
-  if (secs < 5) return "Synced just now";
   if (secs < 60) return `Synced ${secs} sec ago`;
   return `Synced ${Math.round(secs / 60)} min ago`;
 }
@@ -59,16 +51,16 @@ function render() {
   if (!loggedIn) return;
 
   // Current task card
-  const { task, status } = pickCurrentTask(state.tasks);
+  const { task, isNow } = pickCurrentTask(state.tasks);
   if (task) {
-    $("nowLabel").textContent = `${STATUS_LABELS[status]}, ${task.start} - ${task.end}`;
+    $("nowLabel").textContent = `${isNow ? "Now" : "Next"}, ${task.start} - ${task.end}`;
     $("nowTitle").textContent = task.title;
     $("nowPriority").textContent = task.fixed ? "From your calendar" : `${task.priority} priority`;
     $("markDoneBtn").hidden = false;
     $("markDoneBtn").dataset.taskId = task.id;
   } else {
     $("nowLabel").textContent = "Today";
-    $("nowTitle").textContent = "Day's over";
+    $("nowTitle").textContent = "All done for today";
     $("nowPriority").textContent = "";
     $("markDoneBtn").hidden = true;
   }
@@ -166,15 +158,9 @@ $("loginBtn").addEventListener("click", async () => {
   state = await api.getSchedule();
   render();
   if (state.loggedIn) refresh(); // NFR-04: refresh calendar data when the popup opens
-  // Keep "Synced X sec ago" up to date while the popup is open,
-  // and redraw when the minute changes so Now/Overdue/Day's over stay correct.
-  let lastMinute = nowMinutes();
+  // Keep "Synced X sec ago" up to date while the popup is open
   setInterval(() => {
-    if (!state || !state.loggedIn || $("refreshBtn").disabled) return;
-    if (nowMinutes() !== lastMinute) {
-      lastMinute = nowMinutes();
-      render();
-    } else {
+    if (state && state.loggedIn && !$("refreshBtn").disabled) {
       $("syncStatus").textContent = syncText(state.lastSynced);
     }
   }, 1000);

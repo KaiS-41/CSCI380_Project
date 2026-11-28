@@ -47,7 +47,7 @@ async getSchedule() {
 Also add your backend's address to `manifest.json` so the extension may call it:
 
 ```json
-"host_permissions": ["http://localhost:8000/*"]
+"host_permissions": ["http://localhost:3000/*"]
 ```
 
 ## Requirements this covers
