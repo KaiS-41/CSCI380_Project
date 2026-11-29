@@ -15,19 +15,23 @@ function nowMinutes() {
   return d.getHours() * 60 + d.getMinutes();
 }
 
-// The task happening now, or the next task that isn't done yet.
+// Pick the task for the card: "Now", "Overdue", "Next", or none when the day is over.
 function pickCurrentTask(tasks) {
   const now = nowMinutes();
   const open = tasks.filter((t) => !t.done);
   const happening = open.find((t) => minutesOf(t.start) <= now && now < minutesOf(t.end));
-  if (happening) return { task: happening, isNow: true };
+  if (happening) return { task: happening, label: "Now" };
   const upcoming = open.find((t) => minutesOf(t.start) > now);
-  return { task: upcoming || open[0] || null, isNow: false };
+  if (!upcoming) return { task: null, label: "" }; // every task is done or past
+  const overdue = open.find((t) => minutesOf(t.end) <= now);
+  if (overdue) return { task: overdue, label: "Overdue" };
+  return { task: upcoming, label: "Next" };
 }
 
 function syncText(lastSynced) {
   if (!lastSynced) return "Not synced yet";
   const secs = Math.max(0, Math.round((Date.now() - lastSynced) / 1000));
+  if (secs < 5) return "Synced just now";
   if (secs < 60) return `Synced ${secs} sec ago`;
   return `Synced ${Math.round(secs / 60)} min ago`;
 }
@@ -51,16 +55,16 @@ function render() {
   if (!loggedIn) return;
 
   // Current task card
-  const { task, isNow } = pickCurrentTask(state.tasks);
+  const { task, label } = pickCurrentTask(state.tasks);
   if (task) {
-    $("nowLabel").textContent = `${isNow ? "Now" : "Next"}, ${task.start} - ${task.end}`;
+    $("nowLabel").textContent = `${label}, ${task.start} - ${task.end}`;
     $("nowTitle").textContent = task.title;
     $("nowPriority").textContent = task.fixed ? "From your calendar" : `${task.priority} priority`;
     $("markDoneBtn").hidden = false;
     $("markDoneBtn").dataset.taskId = task.id;
   } else {
     $("nowLabel").textContent = "Today";
-    $("nowTitle").textContent = "All done for today";
+    $("nowTitle").textContent = "Day's over";
     $("nowPriority").textContent = "";
     $("markDoneBtn").hidden = true;
   }
