@@ -48,9 +48,10 @@
                         </h2>
                         <div class="settings-fields">
                             <div class="row input-action">
-                                <input type="url" aria-label="iCal link or URL" placeholder="iCal link or URL">
-                                <button type="button" aria-disabled="true" class="button primary">Import</button>
+                                <input id="ical-url" type="url" aria-label="iCal link or URL" placeholder="iCal link or URL" autocomplete="off">
+                                <button id="ical-import" type="button" class="button primary">Import</button>
                             </div>
+                            <p id="ical-import-status" role="status" aria-live="polite"></p>
                             <button type="button" aria-disabled="true" class="button ">Imported calendars</button>
                             <button type="button" aria-disabled="true" class="button ">Sign in with Google (to save)</button>
                         </div>
@@ -157,5 +158,6 @@
                 </div>
             </main>
         </div>
+        <script src="settings-import.js"></script>
     </body>
 </html>
