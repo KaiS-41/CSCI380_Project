@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Witnesses · MyTime</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+ <a class="brand" href="index.html" aria-label="MyTime home">
+                   MyTime<span></span> <!-- <span class="brand-mark" aria-hidden="true">✓</span>-->
+                </a>
+                     <nav class="nav" aria-label="Main navigation"><a href="index.html"><span class="icon icon-calendar" aria-hidden="true"></span>Calendar</a><a href="ai-chat.html"><span class="icon icon-chat" aria-hidden="true"></span>AI Chat</a><a href="settings.html"><span class="icon icon-settings" aria-hidden="true"></span>Settings</a><a href="witnesses.html" aria-current="page"><span class="icon icon-people" aria-hidden="true"></span>Witnesses</a><a href="trash.html"><span class="icon icon-trash" aria-hidden="true"></span>Trash bin</a></nav>
+      <div class="account"><span class="avatar" aria-hidden="true">JD</span><button type="button" aria-disabled="true" class="button quiet">Log out</button></div>
+    </header>
+    <main class="main witnesses">
+      
+<div class="page-heading"><div><h1>Witnesses</h1></div></div>
+<div class="witness-layout">
+  <div class="stack">
+    <section class="panel box">
+      <h2>Invite a witness</h2>
+      <div class="row input-action"><input type="email" aria-label="Email address" placeholder="Email address"><button type="button" aria-disabled="true" class="button primary">Send invite</button></div>
+      <div class="placeholder-note">Invitation errors appear here</div>
+    </section>
+    <section class="panel box">
+      <h2>My witnesses <span class="count">3 of 10</span></h2>
+      <ul class="witness-list">
+<li><span class="person"><span class="avatar mint" aria-hidden="true">ML</span><strong>Morgan Lee</strong></span><span class="badge accepted">Accepted</span><button type="button" aria-disabled="true" class="button small">Remove</button></li>
+<li><span class="person"><span class="avatar peach" aria-hidden="true">AC</span><strong>Avery Chen</strong></span><span class="badge accepted">Accepted</span><button type="button" aria-disabled="true" class="button small">Remove</button></li>
+<li><span class="person"><span class="avatar lilac" aria-hidden="true">RP</span><strong>Riley Patel</strong></span><span class="badge pending">Pending</span><button type="button" aria-disabled="true" class="button small">Cancel invite</button></li></ul>
+    </section>
+  </div>
+  <div class="stack">
+    <section class="panel box">
+      <h2>Invite preview</h2>
+      <div class="invite-preview"><strong>Morgan invited you to be a witness</strong><p>You can see task status, priority scores, and overall progress.</p></div>
+      <div class="row two"><button type="button" aria-disabled="true" class="button primary">Accept</button><button type="button" aria-disabled="true" class="button ">Decline</button></div>
+    </section>
+    <section class="panel box">
+      <h2>I’m a witness for</h2>
+      <div class="witness-for">
+        <span class="person"><span class="avatar mint" aria-hidden="true">ML</span><span><strong>Morgan Lee</strong><small>2 tasks done</small></span></span>
+        <a href="witness-view.html" class="button tint">View progress</a>
+      </div>
+    </section>
+  </div>
+</div>
+    </main>
+  </div>
+</body>
+</html>
