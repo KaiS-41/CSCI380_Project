@@ -1,0 +1,24 @@
+create table if not exists imported_calendar_sources (
+  calendar_id  uuid primary key default gen_random_uuid(),
+  name         text not null,
+  ics_url      text not null,
+  created_at   timestamptz not null default now()    
+);
+
+create table if not exists imported_events (
+  event_id     uuid primary key default gen_random_uuid(),
+  source_id    uuid not null references imported_calendar_sources(calendar_id) on delete cascade,
+  uid          text not null,               
+  title        text not null,
+  start_utc    timestamptz not null,
+  end_utc      timestamptz not null,
+  all_day      boolean not null default false,
+  location     text, 
+  unique (source_id, uid, start_utc)
+);
+
+-- Below commands and reasons:
+-- Blocks Supabase's REST API from reading tables for privacy concerns
+-- Python backend connects directly, so isn't unaffected.
+alter table imported_calendar_sources enable row level security;
+alter table imported_events enable row level security;
