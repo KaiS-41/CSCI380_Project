@@ -5,7 +5,7 @@
 
 const CONFIG = {
   // Change this to your web app's address once it is running or deployed.
-  DASHBOARD_URL: "http://localhost:3000",
+  DASHBOARD_URL: "http://localhost:8000",
 };
 
 const MOCK_DATA = {
