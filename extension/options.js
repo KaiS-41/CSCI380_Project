@@ -24,10 +24,23 @@ async function draw() {
   });
 }
 
+// A calendar link must start with http and contain "ical" or end in .ics.
+function looksLikeCalendarLink(url) {
+  const lower = url.toLowerCase();
+  return lower.startsWith("http") && (lower.includes("ical") || lower.endsWith(".ics"));
+}
+
 document.getElementById("importForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = document.getElementById("icalUrl");
-  await api.addCalendar(input.value.trim());
+  const url = input.value.trim();
+  if (!looksLikeCalendarLink(url)) {
+    toast.textContent = "That doesn't look like a calendar link";
+    toast.hidden = false;
+    setTimeout(() => (toast.hidden = true), 2500);
+    return;
+  }
+  await api.addCalendar(url);
   input.value = "";
   toast.textContent = "Calendar imported";
   toast.hidden = false;
