@@ -16,22 +16,33 @@
       <div class="account"><span class="avatar" aria-hidden="true">JD</span><button type="button" aria-disabled="true" class="button quiet">Log out</button></div>
     </header>
     <main class="main trash">
-      
-<div class="page-heading"><div><h1>Trash bin</h1><p>Deleted events are removed forever after 14 days.</p></div><button type="button" aria-disabled="true" class="button danger"><span class="icon icon-trash" aria-hidden="true"></span>Empty trash bin</button></div>
-<div class="panel table-wrap" role="region" aria-label="Deleted events" tabindex="0">
-  <table class="data-table" aria-label="Deleted events">
-    <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all deleted events"></th><th scope="col">Event</th><th scope="col">Deleted on</th><th scope="col">Deletes in</th><th scope="col">Action</th></tr></thead>
-    <tbody>
-<tr><td><input type="checkbox" aria-label="Select Content review"></td><th scope="row">Content review</th><td>Oct 16, 2026</td><td><span class="badge neutral">14 days left</span></td><td><div class="row action-pair"><button type="button" aria-disabled="true" class="button small">Restore</button><button type="button" aria-disabled="true" class="button danger small">Delete</button></div></td></tr>
-<tr><td><input type="checkbox" aria-label="Select Planning session"></td><th scope="row">Planning session</th><td>Oct 15, 2026</td><td><span class="badge neutral">13 days left</span></td><td><div class="row action-pair"><button type="button" aria-disabled="true" class="button small">Restore</button><button type="button" aria-disabled="true" class="button danger small">Delete</button></div></td></tr>
-<tr><td><input type="checkbox" aria-label="Select Design check-in"></td><th scope="row">Design check-in</th><td>Oct 14, 2026</td><td><span class="badge neutral">12 days left</span></td><td><div class="row action-pair"><button type="button" aria-disabled="true" class="button small">Restore</button><button type="button" aria-disabled="true" class="button danger small">Delete</button></div></td></tr>
-<tr><td><input type="checkbox" aria-label="Select Evening workout"></td><th scope="row">Evening workout</th><td>Oct 13, 2026</td><td><span class="badge neutral">11 days left</span></td><td><div class="row action-pair"><button type="button" aria-disabled="true" class="button small">Restore</button><button type="button" aria-disabled="true" class="button danger small">Delete</button></div></td></tr>
-<tr><td><input type="checkbox" aria-label="Select Reading break"></td><th scope="row">Reading break</th><td>Oct 12, 2026</td><td><span class="badge neutral">10 days left</span></td><td><div class="row action-pair"><button type="button" aria-disabled="true" class="button small">Restore</button><button type="button" aria-disabled="true" class="button danger small">Delete</button></div></td></tr>
-<tr><td><input type="checkbox" aria-label="Select Budget review"></td><th scope="row">Budget review</th><td>Oct 11, 2026</td><td><span class="badge neutral">9 days left</span></td><td><div class="row action-pair"><button type="button" aria-disabled="true" class="button small">Restore</button><button type="button" aria-disabled="true" class="button danger small">Delete</button></div></td></tr></tbody>
-  </table>
-</div>
-<div class="table-footer"><div class="row action-pair"><button type="button" aria-disabled="true" class="button ">Restore selected</button><button type="button" aria-disabled="true" class="button danger">Delete selected</button></div><p>Holds up to 700 events</p></div>
+      <div class="page-heading">
+        <div><h1>Trash bin</h1><p>Events can be restored for 14 days.</p></div>
+        <button id="empty-trash" type="button" class="button danger" disabled>Empty trash bin</button>
+      </div>
+      <p id="trash-status" role="status">Loading trash…</p>
+      <div class="panel table-wrap" role="region" aria-label="Deleted events" tabindex="0">
+        <table class="data-table" aria-label="Deleted events">
+          <thead>
+            <tr>
+              <th scope="col"><input id="select-all-trash" type="checkbox" aria-label="Select all deleted events" disabled></th>
+              <th scope="col">Event</th>
+              <th scope="col">Deleted on</th>
+              <th scope="col">Deletes in</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody id="trash-events"></tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <div class="row action-pair">
+          <button id="restore-selected" type="button" class="button" disabled>Restore selected</button>
+          <button id="delete-selected" type="button" class="button danger" disabled>Delete selected</button>
+        </div>
+      </div>
     </main>
   </div>
+  <script src="trash.js"></script>
 </body>
 </html>
