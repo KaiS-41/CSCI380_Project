@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar · MyTime</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="MyTime home">MyTime<span></span></a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="index.html" aria-current="page"><span class="icon icon-calendar" aria-hidden="true"></span>Calendar</a>
+        <a href="ai-chat.html"><span class="icon icon-chat" aria-hidden="true"></span>AI Chat</a>
+        <a href="settings.html"><span class="icon icon-settings" aria-hidden="true"></span>Settings</a>
+        <a href="witnesses.html"><span class="icon icon-people" aria-hidden="true"></span>Witnesses</a>
+        <a href="trash.html"><span class="icon icon-trash" aria-hidden="true"></span>Trash bin</a>
+      </nav>
+      <div class="account">
+        <span class="avatar" aria-hidden="true">JD</span>
+        <button type="button" aria-disabled="true" class="button quiet">Log out</button>
+      </div>
+    </header>
+    <main class="main index">
+      <div class="page-heading">
+        <div><h1>Calendar</h1></div>
+        <div class="heading-actions">
+          <label class="calendar-filter" for="calendar-filter">
+            <span>Show calendar</span>
+            <select id="calendar-filter" disabled>
+              <option value="">Loading calendars...</option>
+            </select>
+          </label>
+          <button type="button" aria-disabled="true" class="button">Save to Google Calendar</button>
+          <button type="button" aria-disabled="true" class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate schedule</button>
+        </div>
+      </div>
+      <div class="calendar-layout">
+        <section class="panel calendar-panel" aria-label="Imported calendar events">
+          <div class="calendar-tools">
+            <div class="segmented" aria-label="Calendar view">
+              <button type="button" class="button" data-calendar-view="day" aria-pressed="false">Day</button>
+              <button type="button" class="button chosen" data-calendar-view="week" aria-pressed="true">Week</button>
+              <button type="button" class="button" data-calendar-view="month" aria-pressed="false">Month</button>
+            </div>
+            <div class="week-picker">
+              <button type="button" class="button arrow" id="calendar-previous" aria-label="Previous week">&lt;</button>
+              <strong id="calendar-period"></strong>
+              <button type="button" class="button arrow" id="calendar-next" aria-label="Next week">&gt;</button>
+            </div>
+          </div>
+          <p id="calendar-status" class="calendar-status" role="status" aria-live="polite">Loading imported events...</p>
+          <div id="calendar-days" class="calendar-scroll" role="region" aria-label="Calendar days" tabindex="0"></div>
+        </section>
+        <aside class="calendar-sidebar">
+          <section class="panel box event-details" aria-live="polite">
+            <h2>Selected event</h2>
+            <p id="selected-event-empty" class="muted">Select an event to see its details.</p>
+            <div id="selected-event-details" hidden>
+              <strong id="selected-event-name" class="event-name"></strong>
+              <p class="detail-line"><span class="icon icon-clock" aria-hidden="true"></span><span id="selected-event-time"></span></p>
+              <p id="selected-event-location" class="detail-line" hidden></p>
+              <p id="selected-event-calendar" class="detail-line"></p>
+              <div class="label-picker">
+                <button type="button" aria-disabled="true" class="button full">
+                  <span class="dot work-dot" aria-hidden="true"></span>Work <span class="chevron">⌄</span>
+                </button>
+              </div>
+              <div class="row two">
+                <label class="check"><input type="checkbox" disabled>Done</label>
+                <button type="button" aria-disabled="true" class="button">Notify ⌄</button>
+              </div>
+              <button type="button" aria-disabled="true" class="button full danger">
+                <span class="icon icon-trash" aria-hidden="true"></span>Move to trash bin
+              </button>
+            </div>
+          </section>
+          <section class="panel box labels">
+            <h2>Labels <span>Show / hide</span></h2>
+            <div class="label-item"><label class="check"><input type="checkbox" checked disabled>Work</label><span class="dot work-dot" aria-hidden="true"></span></div>
+            <div class="label-item"><label class="check"><input type="checkbox" checked disabled>Health</label><span class="dot health-dot" aria-hidden="true"></span></div>
+            <div class="label-item"><label class="check"><input type="checkbox" disabled>Personal</label><span class="dot personal-dot" aria-hidden="true"></span></div>
+          </section>
+          <div class="check-in">
+            <span class="icon icon-check" aria-hidden="true"></span>
+            <span>Weekly check-in</span>
+          </div>
+        </aside>
+        <section class="panel progress-strip" aria-label="Weekly progress">
+          <div class="progress-text"><strong>6 of 10 tasks done</strong><small>This week</small></div>
+          <div class="progress-meter"><progress value="6" max="10" aria-label="Weekly tasks completed">60%</progress><span>60%</span></div>
+          <a href="ai-chat.html" class="button tint"><span class="icon icon-spark" aria-hidden="true"></span>Edit schedule with AI</a>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="calendar.js"></script>
+</body>
+</html>
