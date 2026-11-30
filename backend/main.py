@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -11,6 +13,10 @@ app = FastAPI()
 
 class ImportRequest(BaseModel):
     url: str
+
+
+class TrashSelection(BaseModel):
+    event_ids: list[UUID]
 
 
 @app.get("/api/health")
@@ -105,9 +111,10 @@ def list_events():
         rows = conn.execute(
             """
             select s.calendar_id, e.title, e.start_utc, e.end_utc, e.all_day,
-                   e.location, s.name, s.created_at
+                   e.location, s.name, s.created_at, e.event_id
             from imported_events e
             join imported_calendar_sources s on s.calendar_id = e.source_id
+            where e.trashed_at is null
             order by e.start_utc, s.created_at desc
             limit 500
             """
@@ -122,9 +129,92 @@ def list_events():
             "location": r[5],
             "calendar": r[6],
             "imported_at": r[7].isoformat(),
+            "event_id": str(r[8]),
         }
         for r in rows
     ]
+
+
+@app.post("/api/events/{event_id}/trash")
+def trash_event(event_id: UUID):
+    with get_conn() as conn:
+        result = conn.execute(
+            """
+            update imported_events
+            set trashed_at = now()
+            where event_id = %s and trashed_at is null
+            """,
+            (event_id,),
+        )
+        if not result.rowcount:
+            raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
+    return {"trashed": True}
+
+
+@app.get("/api/trash")
+def list_trash():
+    with get_conn() as conn:
+        conn.execute(
+            """
+            delete from imported_events
+            where trashed_at <= now() - interval '336 hours'
+            """
+        )
+        rows = conn.execute(
+            """
+            select e.event_id, e.title, s.name, e.trashed_at,
+                   e.trashed_at + interval '336 hours'
+            from imported_events e
+            join imported_calendar_sources s on s.calendar_id = e.source_id
+            where e.trashed_at > now() - interval '336 hours'
+            order by e.trashed_at desc, e.event_id
+            """
+        ).fetchall()
+    return [
+        {
+            "event_id": str(event_id),
+            "title": title,
+            "calendar": calendar,
+            "trashed_at": trashed_at.isoformat(),
+            "expires_at": expires_at.isoformat(),
+        }
+        for event_id, title, calendar, trashed_at, expires_at in rows
+    ]
+
+
+@app.post("/api/trash/restore")
+def restore_events(selection: TrashSelection):
+    with get_conn() as conn:
+        result = conn.execute(
+            """
+            update imported_events
+            set trashed_at = null
+            where event_id = any(%s::uuid[])
+              and trashed_at > now() - interval '336 hours'
+            """,
+            (selection.event_ids,),
+        )
+        return {"restored": result.rowcount}
+
+
+@app.post("/api/trash/delete")
+def delete_trashed_events(selection: TrashSelection):
+    with get_conn() as conn:
+        result = conn.execute(
+            """
+            delete from imported_events
+            where event_id = any(%s::uuid[]) and trashed_at is not null
+            """,
+            (selection.event_ids,),
+        )
+        return {"deleted": result.rowcount}
+
+
+@app.delete("/api/trash")
+def empty_trash():
+    with get_conn() as conn:
+        result = conn.execute("delete from imported_events where trashed_at is not null")
+        return {"deleted": result.rowcount}
 
 
 # Must come last so it doesn't shadow the /api routes

@@ -56,13 +56,16 @@
         <aside class="calendar-sidebar">
           <section class="panel box event-details" aria-live="polite">
             <h2>Selected event</h2>
+            <p id="trash-event-status" role="status" hidden></p>
             <p id="selected-event-empty" class="muted">Select an event to see its details.</p>
             <div id="selected-event-details" hidden>
               <strong id="selected-event-name" class="event-name"></strong>
               <p class="detail-line"><span class="icon icon-clock" aria-hidden="true"></span><span id="selected-event-time"></span></p>
               <p id="selected-event-location" class="detail-line" hidden></p>
               <p id="selected-event-calendar" class="detail-line"></p>
-              <div class="label-picker">
+  
+              <div class="label-picker">            
+                <!-- <button  class="button danger" type="button">Move to trash</button> -->
                 <button type="button" aria-disabled="true" class="button full">
                   <span class="dot work-dot" aria-hidden="true"></span>Work <span class="chevron">⌄</span>
                 </button>
@@ -71,9 +74,8 @@
                 <label class="check"><input type="checkbox" disabled>Done</label>
                 <button type="button" aria-disabled="true" class="button">Notify ⌄</button>
               </div>
-              <button type="button" aria-disabled="true" class="button full danger">
-                <span class="icon icon-trash" aria-hidden="true"></span>Move to trash bin
-              </button>
+              <button id="trash-event" type="button" aria-disabled="true" class="button full danger">
+                <span  class="icon icon-trash" aria-hidden="true"></span>Move to trash bin</button>
             </div>
           </section>
           <section class="panel box labels">
