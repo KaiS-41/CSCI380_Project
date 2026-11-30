@@ -14,6 +14,7 @@ create table if not exists imported_events (
   end_utc      timestamptz not null,
   all_day      boolean not null default false,
   location     text, 
+  trashed_at timestamptz,
   unique (source_id, uid, start_utc)
 );
 
@@ -22,6 +23,3 @@ create table if not exists imported_events (
 -- Python backend connects directly, so isn't unaffected.
 alter table imported_calendar_sources enable row level security;
 alter table imported_events enable row level security;
-
--- Apply to new databases and databases with existing imported events.
-alter table imported_events add column if not exists trashed_at timestamptz;
