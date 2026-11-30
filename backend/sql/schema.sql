@@ -1,6 +1,26 @@
 -- Shared by development and production. Creates missing tables.
 CREATE SCHEMA IF NOT EXISTS mytime;
 
+create table if not exists imported_calendar_sources (
+  calendar_id  uuid primary key default gen_random_uuid(),
+  name         text not null,
+  ics_url      text not null,
+  created_at   timestamptz not null default now()    
+);
+
+create table if not exists imported_events (
+  event_id     uuid primary key default gen_random_uuid(),
+  source_id    uuid not null references imported_calendar_sources(calendar_id) on delete cascade,
+  uid          text not null,               
+  title        text not null,
+  start_utc    timestamptz not null,
+  end_utc      timestamptz not null,
+  all_day      boolean not null default false,
+  location     text, 
+  trashed_at timestamptz,
+  unique (source_id, uid, start_utc)
+);
+
 CREATE TABLE IF NOT EXISTS mytime.users (
     user_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     email text NOT NULL UNIQUE,
@@ -65,3 +85,9 @@ $$;
 CREATE OR REPLACE TRIGGER provision_schedule_after_user_insert
 AFTER INSERT ON mytime.users
 FOR EACH ROW EXECUTE FUNCTION mytime.provision_schedule();
+
+-- Below commands and reasons:
+-- Blocks Supabase's REST API from reading tables for privacy concerns
+-- Python backend connects directly, so isn't unaffected.
+alter table imported_calendar_sources enable row level security;
+alter table imported_events enable row level security;

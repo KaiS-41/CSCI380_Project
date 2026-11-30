@@ -1,131 +1,221 @@
-import logging
-import os
-from secrets import compare_digest
-from typing import Annotated, Literal
 from uuid import UUID
 
-import psycopg
-from fastapi import FastAPI, Header, HTTPException
-from psycopg.rows import dict_row
-from pydantic import AwareDatetime, BaseModel, Field
+import httpx
+from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from .db import connect
+from .db import get_conn
+from .importer import fetch_ics, normalize_url, parse_events
 
 app = FastAPI()
-logger = logging.getLogger("uvicorn.error")
 
 
-class EventCreate(BaseModel):
-    user_id: UUID
-    title: str = Field(min_length=1)
-    starts_at: AwareDatetime
-    ends_at: AwareDatetime
-    kind: Literal["actual", "theoretical"] = "actual"
+class ImportRequest(BaseModel):
+    url: str
 
 
-@app.get("/api/health/db")
-def database_health():
+class TrashSelection(BaseModel):
+    event_ids: list[UUID]
+
+
+@app.get("/api/health")
+def health():
+    with get_conn() as conn:
+        row = conn.execute("select now()").fetchone()
+    return {"ok": True, "db_time": row[0].isoformat()}
+
+
+@app.post("/api/import")
+def import_calendar(req: ImportRequest):
+    #Download and parse through the related info on events, dates, etc
     try:
-        with connect() as conn:
-            conn.execute("SELECT 1")
-    except KeyError as exc:
-        logger.exception("DATABASE_URL is missing")
-        raise HTTPException(500, "Database configuration is missing") from exc
-    except psycopg.Error as exc:
-        logger.exception("Database health check failed")
-        raise HTTPException(503, "Database unavailable") from exc
+        url = normalize_url(req.url)
+        name, events = parse_events(fetch_ics(url))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except httpx.HTTPError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not download that link ({e.__class__.__name__}).",
+        )
 
-    return {"database": "ok"}
+    # Stores events in the db
+    rows = [
+        (e["uid"], e["title"], e["start_utc"], e["end_utc"], e["all_day"], e["location"])
+        for e in events
+    ]
+    with get_conn() as conn:
+        # needs this to decode the calendar_id and use that to reference to avoid scedules with
+        # same name. could be simpler/easier with unique id for name refence.
+        conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtext('calendar-source-name-allocation'))"
+        )
+        existing_names = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM imported_calendar_sources"
+            ).fetchall()
+        }
+        unique_name = name
+        dupe = 1
+        while unique_name in existing_names:
+            unique_name = f"{name} {dupe}"
+            dupe += 1
 
-
-@app.get("/api/users/{user_id}")
-def get_user(user_id: UUID, authorization: Annotated[str, Header()] = ""):
-    token = os.getenv("MYTIME_INTERNAL_API_TOKEN")
-    if not token or not compare_digest(authorization.encode(), f"Bearer {token}".encode()):
-        raise HTTPException(401, "Internal API token required", headers={"WWW-Authenticate": "Bearer"})
-
-    with connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
-        user = cursor.execute(
-            "SELECT user_id, email, display_name FROM mytime.users WHERE user_id = %s", (user_id,)
-        ).fetchone()
-    if user is None:
-        raise HTTPException(404, "User does not exist")
-    return user
-
-
-def retrieve_schedule(
-    schedule_id: UUID, user_id: UUID, *, kind: Literal["actual", "theoretical"] = "actual"
-):
-    with connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
-        if cursor.execute("SELECT 1 FROM mytime.users WHERE user_id = %s", (user_id,)).fetchone() is None:
-            raise HTTPException(404, "User does not exist")
-
-        schedule = cursor.execute(
-            "SELECT schedule_id, owner_user_id, session_id FROM mytime.schedules WHERE schedule_id = %s",
-            (schedule_id,),
-        ).fetchone()
-        if schedule is None:
-            raise HTTPException(404, "Schedule does not exist")
-        if schedule["owner_user_id"] != user_id:
-            raise HTTPException(403, "Schedule access denied")
-
-        calendar = cursor.execute(
+        source_id = conn.execute(
             """
-            SELECT calendar_id, kind FROM mytime.schedule_calendars
-            WHERE schedule_id = %s AND kind = %s
+            insert into imported_calendar_sources (name, ics_url) values (%s, %s)
+            returning calendar_id
             """,
-            (schedule_id, kind),
-        ).fetchone()
-        if calendar is None:
-            raise HTTPException(404, "Schedule calendar does not exist")
-        events = cursor.execute(
+            (unique_name, url),
+        ).fetchone()[0]
+
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                insert into imported_events
+                    (source_id, uid, title, start_utc, end_utc, all_day, location)
+                values (%s, %s, %s, %s, %s, %s, %s)
+                on conflict do nothing
+                """,
+                [(source_id, *r) for r in rows],
+            )
+
+    return {"calendar": unique_name, "imported": len(events)}
+
+
+@app.get("/api/calendars")
+def list_calendars():
+    with get_conn() as conn:
+        rows = conn.execute(
             """
-            SELECT * FROM mytime.schedule_events
-            WHERE calendar_id = %s ORDER BY starts_at, event_id
-            """,
-            (calendar["calendar_id"],),
+            select calendar_id, name, created_at
+            from imported_calendar_sources
+            order by created_at desc
+            """
         ).fetchall()
-    return dict(schedule, calendar=calendar, events=events)
+    return [
+        {
+            "source_id": str(row[0]),
+            "name": row[1],
+            "imported_at": row[2].isoformat(),
+        }
+        for row in rows
+    ]
 
 
-def retrieve_theoretical_schedule(schedule_id: UUID, user_id: UUID):
-    return retrieve_schedule(schedule_id, user_id, kind="theoretical")
-
-
-def has_witness_access(schedule_id: UUID, user: UUID) -> bool:
-    with connect() as conn, conn.cursor() as cursor:
-        return cursor.execute(
+@app.get("/api/events")
+def list_events():
+    with get_conn() as conn:
+        rows = conn.execute(
             """
-            SELECT 1 FROM mytime.schedules s
-            JOIN mytime.witness_access w USING (session_id)
-            WHERE s.schedule_id = %s AND w.witness_user_id = %s
-            """,
-            (schedule_id, user),
-        ).fetchone() is not None
-
-
-@app.post("/api/schedules/{schedule_id}/events", status_code=201)
-def schedule_event(
-    schedule_id: UUID, event: EventCreate, authorization: Annotated[str, Header()] = ""
-):
-    token = os.getenv("MYTIME_INTERNAL_API_TOKEN")
-    if not token or not compare_digest(authorization.encode(), f"Bearer {token}".encode()):
-        raise HTTPException(401, "Internal API token required", headers={"WWW-Authenticate": "Bearer"})
-    if event.ends_at <= event.starts_at:
-        raise HTTPException(422, "Event end must be after its start")
-
-    with connect() as conn, conn.cursor(row_factory=dict_row) as cursor:
-        created = cursor.execute(
+            select s.calendar_id, e.title, e.start_utc, e.end_utc, e.all_day,
+                   e.location, s.name, s.created_at, e.event_id
+            from imported_events e
+            join imported_calendar_sources s on s.calendar_id = e.source_id
+            where e.trashed_at is null
+            order by e.start_utc, s.created_at desc
+            limit 500
             """
-            INSERT INTO mytime.schedule_events (calendar_id, title, starts_at, ends_at)
-            SELECT c.calendar_id, %s, %s, %s
-            FROM mytime.schedule_calendars c
-            JOIN mytime.schedules s USING (schedule_id)
-            WHERE s.schedule_id = %s AND s.owner_user_id = %s AND c.kind = %s
-            RETURNING *
+        ).fetchall()
+    return [
+        {
+            "source_id": str(r[0]),
+            "title": r[1],
+            "start": r[2].isoformat(),
+            "end": r[3].isoformat(),
+            "all_day": r[4],
+            "location": r[5],
+            "calendar": r[6],
+            "imported_at": r[7].isoformat(),
+            "event_id": str(r[8]),
+        }
+        for r in rows
+    ]
+
+
+@app.post("/api/events/{event_id}/trash")
+def trash_event(event_id: UUID):
+    with get_conn() as conn:
+        result = conn.execute(
+            """
+            update imported_events
+            set trashed_at = now()
+            where event_id = %s and trashed_at is null
             """,
-            (event.title, event.starts_at, event.ends_at, schedule_id, event.user_id, event.kind),
-        ).fetchone()
-        if created is None:
-            raise HTTPException(404, "Schedule calendar does not exist for this user")
-    return created
+            (event_id,),
+        )
+        if not result.rowcount:
+            raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
+    return {"trashed": True}
+
+
+@app.get("/api/trash")
+def list_trash():
+    with get_conn() as conn:
+        conn.execute(
+            """
+            delete from imported_events
+            where trashed_at <= now() - interval '336 hours'
+            """
+        )
+        rows = conn.execute(
+            """
+            select e.event_id, e.title, s.name, e.trashed_at,
+                   e.trashed_at + interval '336 hours'
+            from imported_events e
+            join imported_calendar_sources s on s.calendar_id = e.source_id
+            where e.trashed_at > now() - interval '336 hours'
+            order by e.trashed_at desc, e.event_id
+            """
+        ).fetchall()
+    return [
+        {
+            "event_id": str(event_id),
+            "title": title,
+            "calendar": calendar,
+            "trashed_at": trashed_at.isoformat(),
+            "expires_at": expires_at.isoformat(),
+        }
+        for event_id, title, calendar, trashed_at, expires_at in rows
+    ]
+
+
+@app.post("/api/trash/restore")
+def restore_events(selection: TrashSelection):
+    with get_conn() as conn:
+        result = conn.execute(
+            """
+            update imported_events
+            set trashed_at = null
+            where event_id = any(%s::uuid[])
+              and trashed_at > now() - interval '336 hours'
+            """,
+            (selection.event_ids,),
+        )
+        return {"restored": result.rowcount}
+
+
+@app.post("/api/trash/delete")
+def delete_trashed_events(selection: TrashSelection):
+    with get_conn() as conn:
+        result = conn.execute(
+            """
+            delete from imported_events
+            where event_id = any(%s::uuid[]) and trashed_at is not null
+            """,
+            (selection.event_ids,),
+        )
+        return {"deleted": result.rowcount}
+
+
+@app.delete("/api/trash")
+def empty_trash():
+    with get_conn() as conn:
+        result = conn.execute("delete from imported_events where trashed_at is not null")
+        return {"deleted": result.rowcount}
+
+
+# Must come last so it doesn't shadow the /api routes
+app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

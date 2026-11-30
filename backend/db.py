@@ -6,5 +6,5 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=5)
+def get_conn():
+    return psycopg.connect(os.environ["DATABASE_URL"])

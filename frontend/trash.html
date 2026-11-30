@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trash bin · myTime</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+ <a class="brand" href="index.html" aria-label="MyTime home">
+                   MyTime<span></span> <!-- <span class="brand-mark" aria-hidden="true">✓</span>-->
+                </a>
+                     <nav class="nav" aria-label="Main navigation"><a href="index.html"><span class="icon icon-calendar" aria-hidden="true"></span>Calendar</a><a href="ai-chat.html"><span class="icon icon-chat" aria-hidden="true"></span>AI Chat</a><a href="settings.html"><span class="icon icon-settings" aria-hidden="true"></span>Settings</a><a href="witnesses.html"><span class="icon icon-people" aria-hidden="true"></span>Witnesses</a><a href="trash.html" aria-current="page"><span class="icon icon-trash" aria-hidden="true"></span>Trash bin</a></nav>
+      <div class="account"><span class="avatar" aria-hidden="true">JD</span><button type="button" aria-disabled="true" class="button quiet">Log out</button></div>
+    </header>
+    <main class="main trash">
+      <div class="page-heading">
+        <div><h1>Trash bin</h1><p>Events can be restored for 14 days.</p></div>
+        <button id="empty-trash" type="button" class="button danger" disabled>Empty trash bin</button>
+      </div>
+      <p id="trash-status" role="status">Loading trash…</p>
+      <div class="panel table-wrap" role="region" aria-label="Deleted events" tabindex="0">
+        <table class="data-table" aria-label="Deleted events">
+          <thead>
+            <tr>
+              <th scope="col"><input id="select-all-trash" type="checkbox" aria-label="Select all deleted events" disabled></th>
+              <th scope="col">Event</th>
+              <th scope="col">Deleted on</th>
+              <th scope="col">Deletes in</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody id="trash-events"></tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <div class="row action-pair">
+          <button id="restore-selected" type="button" class="button" disabled>Restore selected</button>
+          <button id="delete-selected" type="button" class="button danger" disabled>Delete selected</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="trash.js"></script>
+</body>
+</html>
