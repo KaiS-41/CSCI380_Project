@@ -44,6 +44,16 @@ function showToast(text) {
   showToast.timer = setTimeout(() => (toast.hidden = true), 2500);
 }
 
+// Shown when the backend can't be reached or returns an error.
+function showError(message) {
+  state = null; // stops the "Synced X sec ago" timer from covering the error
+  $("syncStatus").textContent = "Offline";
+  $("nowLabel").textContent = "Can't connect";
+  $("nowTitle").textContent = message;
+  $("nowPriority").textContent = "";
+  $("markDoneBtn").hidden = true;
+}
+
 // ---------- drawing
 function render() {
   const loggedIn = state.loggedIn;
@@ -64,7 +74,7 @@ function render() {
     $("markDoneBtn").dataset.taskId = task.id;
   } else {
     $("nowLabel").textContent = "Today";
-    $("nowTitle").textContent = "Day's over";
+    $("nowTitle").textContent = state.tasks.length ? "Day's over" : "No events today";
     $("nowPriority").textContent = "";
     $("markDoneBtn").hidden = true;
   }
@@ -115,53 +125,77 @@ async function refresh() {
   btn.classList.add("spinning");
   btn.disabled = true;
   $("syncStatus").textContent = "Syncing...";
-  state = await api.refreshCalendar();
-  btn.classList.remove("spinning");
-  btn.disabled = false;
-  render();
+  try {
+    state = await api.refreshCalendar();
+    render();
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.classList.remove("spinning");
+    btn.disabled = false;
+  }
 }
 
 $("refreshBtn").addEventListener("click", refresh);
 
 $("markDoneBtn").addEventListener("click", async (e) => {
-  const id = Number(e.currentTarget.dataset.taskId);
-  state = await api.markDone(id);
-  render();
-  showToast("Marked as done");
+  const id = e.currentTarget.dataset.taskId; // ids are text now (calendar + start time + title)
+  try {
+    state = await api.markDone(id);
+    render();
+    showToast("Marked as done");
+  } catch (err) {
+    showError(err.message);
+  }
 });
 
 $("generateBtn").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
   btn.textContent = "Generating...";
-  state = await api.generateDay();
-  btn.disabled = false;
-  btn.textContent = "Generate my day";
-  render();
-  showToast("Your day is ready");
+  try {
+    state = await api.generateDay();
+    render();
+    showToast("Your day is ready");
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Generate my day";
+  }
 });
 
-$("chatBtn").addEventListener("click", () => api.openDashboard("/chat"));
+$("chatBtn").addEventListener("click", () => api.openDashboard("/ai-chat.html"));
 $("dashBtn").addEventListener("click", () => api.openDashboard("/"));
 $("importBtn").addEventListener("click", () => api.openOptions());
 
 $("logoutBtn").addEventListener("click", async () => {
-  state = await api.logout();
-  render();
+  try {
+    state = await api.logout();
+    render();
+  } catch (err) {
+    showError(err.message);
+  }
 });
 
 $("loginBtn").addEventListener("click", async () => {
-  // Real app: api.openDashboard("/login"). For now this restores the demo user.
-  state = await api.demoLogin();
-  render();
-  refresh();
+  // Real app: api.openDashboard("/login.html"). For now this restores the demo user.
+  try {
+    state = await api.demoLogin();
+    render();
+  } catch (err) {
+    showError(err.message);
+  }
 });
 
 // ---------- start
 (async function init() {
-  state = await api.getSchedule();
-  render();
-  if (state.loggedIn) refresh(); // NFR-04: refresh calendar data when the popup opens
+  try {
+    state = await api.getSchedule(); // NFR-04: loads fresh calendar data every time the popup opens
+    render();
+  } catch (err) {
+    showError(err.message);
+  }
   // Keep "Synced X sec ago" up to date while the popup is open
   setInterval(() => {
     if (state && state.loggedIn && !$("refreshBtn").disabled) {
