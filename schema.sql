@@ -14,6 +14,7 @@ create table if not exists imported_events (
   end_utc      timestamptz not null,
   all_day      boolean not null default false,
   location     text, 
+  trashed_at timestamptz,
   unique (source_id, uid, start_utc)
 );
 
