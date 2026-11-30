@@ -1,0 +1,152 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: white;
+  color: #191818;
+  font-family: Arial, sans-serif;
+  font-size: 17px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 24px;
+  border-bottom: 1px solid #dbdcdd;
+  color: #53535a;
+}
+
+header label {
+  margin: 0;
+  font-weight: normal;
+  margin-left: auto;
+}
+header h3 {
+  display: flex;
+  justify-content: flex-start; 
+}
+
+select {
+  font-size: 17px;
+  border: 1px solid #b8b9bc;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+main {
+  display: flex;
+  justify-content: center;
+  padding: 60px 16px;
+}
+
+.card {
+  width: 100%;
+  max-width: 730px;
+  border: 1px solid #dcdddf;
+  border-radius: 12px;
+  padding: 44px 42px;
+}
+
+.step {
+  margin: 0 0 18px;
+  font-size: 16px;
+  color: #53535a;
+}
+
+h1 {
+  margin: 0 0 18px;
+  font-size: 38px;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.field {
+  width: 100%;
+  height: 70px;
+  font-size: 17px;
+  border: 1px solid #b8b9bc;
+  border-radius: 8px;
+  padding: 0 16px;
+  margin-bottom: 24px;
+}
+
+.right {
+  text-align: right;
+  margin: 0 0 22px;
+}
+
+a {
+  color: #191818;
+}
+
+.primary {
+  width: 100%;
+  height: 66px;
+  font-size: 17px;
+  font-weight: bold;
+  color: white;
+  background: #191818;
+  border: none;
+  border-radius: 8px;
+}
+
+.foot {
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid #e3e4e6;
+  color: #53535a;
+}
+
+fieldset {
+  border: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+legend {
+  font-weight: bold;
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: normal;
+  margin: 0;
+  padding: 8px 0;
+}
+
+.opt input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #5e7aea;
+}
+
+.code {
+  text-align: center;
+  font-size: 32px;
+  letter-spacing: 8px;
+  margin-bottom: 16px;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  color: #53535a;
+  margin-bottom: 18px;
+}
+
+.back {
+  display: inline-block;
+  margin-top: 26px;
+}
