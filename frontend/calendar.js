@@ -14,6 +14,9 @@ const selectedEventTime = document.getElementById("selected-event-time");
 const selectedEventLocation = document.getElementById("selected-event-location");
 const selectedEventCalendar = document.getElementById("selected-event-calendar");
 
+const trashEventButton = document.getElementById("trash-event");
+const trashEventStatus = document.getElementById("trash-event-status");
+
 // stores the events and changes based on view init.
 let importedEvents = [];
 let selectedEvent = null;
@@ -330,6 +333,33 @@ viewButtons.forEach((button) => {
 previousButton.addEventListener("click", () => changePeriod(-1));
 nextButton.addEventListener("click", () => changePeriod(1));
 calendarFilter.addEventListener("change", renderCalendar);
+
+trashEventButton.addEventListener("click", async () => {
+    const event = selectedEvent;
+    if (!event) {
+        return;
+    }
+
+    trashEventButton.disabled = true;
+    trashEventStatus.hidden = true;
+    try {
+        const response = await fetch(`/api/events/${encodeURIComponent(event.event_id)}/trash`, {
+            method: "POST",
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail || "Could not move the event to trash.");
+        }
+        importedEvents = importedEvents.filter((entry) => entry.event_id !== event.event_id);
+        renderCalendar();
+        trashEventStatus.textContent = `Moved “${event.title}” to the Trash bin.`;
+    } catch (error) {
+        trashEventStatus.textContent = error.message;
+    } finally {
+        trashEventButton.disabled = false;
+        trashEventStatus.hidden = false;
+    }
+});
 
 async function loadImportedEvents() {
     try {
