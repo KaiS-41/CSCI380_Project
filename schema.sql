@@ -22,3 +22,6 @@ create table if not exists imported_events (
 -- Python backend connects directly, so isn't unaffected.
 alter table imported_calendar_sources enable row level security;
 alter table imported_events enable row level security;
+
+-- Apply to new databases and databases with existing imported events.
+alter table imported_events add column if not exists trashed_at timestamptz;
