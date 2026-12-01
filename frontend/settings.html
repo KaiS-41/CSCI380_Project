@@ -6,7 +6,7 @@
         <title>Settings · MyTime</title>
         <link rel="stylesheet" href="styles.css">
     </head>
-    <body>
+    <body data-auth-required="true">
         <div class="app">
             <header class="topbar">
                    <a class="brand" href="index.html" aria-label="MyTime home">
@@ -47,12 +47,19 @@
                             <span class="icon icon-calendar" aria-hidden="true"></span>Google Calendar
                         </h2>
                         <div class="settings-fields">
-                            <div class="row input-action">
-                                <input id="ical-url" type="url" aria-label="iCal link or URL" placeholder="iCal link or URL" autocomplete="off">
-                                <button id="ical-import" type="button" class="button primary">Import</button>
+                            <form id="ical-import-form" class="row input-action">
+                                <input id="ical-url" type="text" aria-label="iCal link or URL" placeholder="Paste an iCal link or URL" autocomplete="url" required>
+                                <button type="submit" id="ical-import" class="button primary">Import</button>
+                            </form>
+                            <p id="ical-import-status" class="settings-status" role="status" aria-live="polite"></p>
+                            <div class="imported-calendars">
+                                <div class="row imported-calendars-heading">
+                                    <h3>Imported calendars</h3>
+                                    <button type="button" id="refresh-calendars" class="button small">Refresh</button>
+                                </div>
+                                <p id="calendar-list-status" class="settings-status" role="status" aria-live="polite">Loading calendars...</p>
+                                <ul id="imported-calendar-list" class="calendar-source-list"></ul>
                             </div>
-                            <p id="ical-import-status" role="status" aria-live="polite"></p>
-                            <button type="button" aria-disabled="true" class="button ">Imported calendars</button>
                             <button type="button" aria-disabled="true" class="button ">Sign in with Google (to save)</button>
                         </div>
                     </section>
@@ -158,6 +165,8 @@
                 </div>
             </main>
         </div>
-        <script src="settings-import.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+        <script src="auth.js"></script>
+        <script src="settings.js"></script>
     </body>
 </html>

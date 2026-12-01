@@ -1,0 +1,129 @@
+const mytimeAuth = (() => {
+    let clientPromise;
+    let currentSession = null;
+
+    function getClient() {
+        if (!clientPromise) {
+            clientPromise = (async () => {
+                if (!window.supabase?.createClient) {
+                    throw new Error("Supabase's browser library could not be loaded.");
+                }
+                const response = await fetch("/api/config");
+                const config = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(config.detail || "Could not load Supabase configuration.");
+                }
+                return window.supabase.createClient(
+                    config.supabase_url,
+                    config.supabase_anon_key,
+                );
+            })();
+        }
+        return clientPromise;
+    }
+
+    function redirectToLogin(mfaRequired = false) {
+        const next = `${location.pathname}${location.search}${location.hash}`;
+        const params = new URLSearchParams({ next });
+        if (mfaRequired) {
+            params.set("mfa", "required");
+        }
+        location.replace(`/account.html?${params}`);
+    }
+
+    async function initializePage() {
+        if (document.body.dataset.authRequired !== "true") {
+            return null;
+        }
+        const client = await getClient();
+        const { data, error } = await client.auth.getSession();
+        if (error) {
+            throw error;
+        }
+        currentSession = data.session;
+        if (!currentSession) {
+            redirectToLogin();
+            return null;
+        }
+
+        const { data: assurance, error: assuranceError } =
+            await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+            throw assuranceError;
+        }
+        if (assurance.currentLevel !== "aal2") {
+            redirectToLogin(true);
+            return null;
+        }
+
+        const user = currentSession.user;
+        const name = user.user_metadata?.username || user.email || "Account";
+        const avatar = document.querySelector(".account .avatar");
+        if (avatar) {
+            avatar.textContent = name.slice(0, 2).toUpperCase();
+            avatar.title = name;
+            avatar.setAttribute("aria-label", name);
+        }
+
+        document.querySelectorAll(".account button.quiet").forEach((button) => {
+            button.removeAttribute("aria-disabled");
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+                const { error: signOutError } = await client.auth.signOut();
+                if (signOutError) {
+                    button.disabled = false;
+                    window.alert(signOutError.message);
+                    return;
+                }
+                location.replace("/account.html");
+            });
+        });
+
+        client.auth.onAuthStateChange((event, session) => {
+            currentSession = session;
+            if (event === "SIGNED_OUT") {
+                redirectToLogin();
+            }
+        });
+        return currentSession;
+    }
+
+    const ready = initializePage().catch((error) => {
+        console.error("Could not initialize authentication:", error);
+        return null;
+    });
+
+    return {
+        ready,
+        getClient,
+        async apiFetch(path, options = {}) {
+            await ready;
+            const client = await getClient();
+            const { data, error } = await client.auth.getSession();
+            if (error) {
+                throw error;
+            }
+            currentSession = data.session;
+            if (!currentSession) {
+                redirectToLogin();
+                throw new Error("Please sign in to continue.");
+            }
+
+            const headers = new Headers(options.headers || {});
+            headers.set("Authorization", `Bearer ${currentSession.access_token}`);
+            const response = await fetch(path, { ...options, headers });
+            if (response.status === 401) {
+                await client.auth.signOut();
+                redirectToLogin();
+            } else if (response.status === 403) {
+                const errorBody = await response.clone().json().catch(() => ({}));
+                if (errorBody.detail === "Complete multi-factor authentication to continue.") {
+                    redirectToLogin(true);
+                }
+            }
+            return response;
+        },
+    };
+})();
+
+window.mytimeAuth = mytimeAuth;

@@ -24,9 +24,10 @@ header label {
   font-weight: normal;
   margin-left: auto;
 }
+
 header h3 {
   display: flex;
-  justify-content: flex-start; 
+  justify-content: flex-start;
 }
 
 select {
@@ -149,4 +150,22 @@ legend {
 .back {
   display: inline-block;
   margin-top: 26px;
+}
+
+.auth-status {
+  margin: 0 0 20px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #ecf1fa;
+  color: #233f75;
+}
+
+.auth-status.error {
+  background: #fff0f0;
+  color: #ca1919;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
