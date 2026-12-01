@@ -343,7 +343,7 @@ trashEventButton.addEventListener("click", async () => {
     trashEventButton.disabled = true;
     trashEventStatus.hidden = true;
     try {
-        const response = await fetch(`/api/events/${encodeURIComponent(event.event_id)}/trash`, {
+        const response = await mytimeAuth.apiFetch(`/api/events/${encodeURIComponent(event.event_id)}/trash`, {
             method: "POST",
         });
         if (!response.ok) {
@@ -364,8 +364,8 @@ trashEventButton.addEventListener("click", async () => {
 async function loadImportedEvents() {
     try {
         const [eventsResponse, calendarsResponse] = await Promise.all([
-            fetch("/api/events"),
-            fetch("/api/calendars"),
+            mytimeAuth.apiFetch("/api/events"),
+            mytimeAuth.apiFetch("/api/calendars"),
         ]);
         const [events, calendars] = await Promise.all([
             eventsResponse.json(),
