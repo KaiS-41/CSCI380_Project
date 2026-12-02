@@ -67,9 +67,17 @@
   <!-- Logged-out view -->
   <main id="loggedOutView" hidden>
     <section class="card center">
-      <h1>You're logged out</h1>
-      <p class="muted">Log in to see your schedule.</p>
-      <button class="btn btn-primary" id="loginBtn" type="button">Log in</button>
+      <h1>Log in to MyTime</h1>
+      <p class="muted">Use the same account as the web app.</p>
+      <form id="loginForm" class="login-form">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="email" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button class="btn btn-primary" id="loginBtn" type="submit">Log in</button>
+      </form>
+      <p id="loginStatus" class="login-status" role="status" aria-live="polite"></p>
+      <button class="link" id="signupBtn" type="button">Create an account</button>
     </section>
   </main>
 

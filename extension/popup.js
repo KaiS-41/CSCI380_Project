@@ -47,6 +47,12 @@ function showToast(text) {
 // Shown when the backend can't be reached or returns an error.
 function showError(message) {
   state = null; // stops the "Synced X sec ago" timer from covering the error
+  if (/log in/i.test(message)) {
+    state = { loggedIn: false, user: null, calendars: [], tasks: [], lastSynced: null };
+    render();
+    $("loginStatus").textContent = message;
+    return;
+  }
   $("syncStatus").textContent = "Offline";
   $("nowLabel").textContent = "Can't connect";
   $("nowTitle").textContent = message;
@@ -173,19 +179,45 @@ $("logoutBtn").addEventListener("click", async () => {
   try {
     state = await api.logout();
     render();
+    $("loginStatus").textContent = state.logoutWarning;
   } catch (err) {
     showError(err.message);
   }
 });
 
-$("loginBtn").addEventListener("click", async () => {
-  // Real app: api.openDashboard("/login.html"). For now this restores the demo user.
+$("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("loginBtn");
+  button.disabled = true;
+  $("loginStatus").textContent = "";
   try {
-    state = await api.demoLogin();
+    const result = await api.login($("loginEmail").value.trim(), $("loginPassword").value);
+    $("loginPassword").value = "";
+    if (result.mfaSetupRequired) {
+      $("loginStatus").textContent = "Set up an authenticator app in the MyTime web app before using the extension.";
+      api.openDashboard("/account.html");
+      return;
+    }
+    if (result.mfaRequired) {
+      const code = window.prompt("Enter the current 6-digit code from your authenticator app.");
+      if (code === null) {
+        $("loginStatus").textContent = "Authenticator verification was cancelled. Please log in again.";
+        return;
+      }
+      state = await api.verifyMfa(code.trim());
+    } else {
+      state = result;
+    }
     render();
   } catch (err) {
-    showError(err.message);
+    $("loginStatus").textContent = err.message;
+  } finally {
+    button.disabled = false;
   }
+});
+
+$("signupBtn").addEventListener("click", () => {
+  api.openDashboard("/account.html#signup");
 });
 
 // ---------- start

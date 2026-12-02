@@ -1,7 +1,12 @@
+import base64
+import binascii
+import json
+import os
 from uuid import UUID
+from urllib.parse import urlsplit
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -9,6 +14,78 @@ from .db import get_conn
 from .importer import fetch_ics, normalize_url, parse_events
 
 app = FastAPI()
+
+# Will use supabase for auth. Data will be unaffected
+def supabase_config():
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    anon_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    if not url or not anon_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Supabase is not configured on the server.",
+        )
+    parsed_url = urlsplit(url)
+    if (
+        parsed_url.scheme not in ("http", "https")
+        or not parsed_url.netloc
+        or parsed_url.path not in ("", "/")
+        or parsed_url.query
+        or parsed_url.fragment
+    ):
+        raise HTTPException(
+            status_code=503,
+        )
+    return url, anon_key
+
+
+def authenticated_user(authorization: str | None = Header(default=None)) -> UUID:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Please sign in.")
+
+    access_token = authorization.partition(" ")[2]
+    url, anon_key = supabase_config()
+    try:
+        response = httpx.get(
+            f"{url}/auth/v1/user",
+            headers={
+                "apikey": anon_key,
+                "Authorization": authorization,
+            },
+            timeout=5,
+        )
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Could not reach Supabase Auth.",
+        ) from error
+
+    if response.status_code in (401, 403):
+        raise HTTPException(status_code=401, detail="Your session is invalid or expired.")
+    if response.status_code != 200:
+        raise HTTPException(status_code=503, detail="Supabase Auth could not verify your session.")
+
+    # Supabase Auth validated this exact token above; read its signed assurance claim.
+    token_parts = access_token.split(".")
+    try:
+        if len(token_parts) != 3:
+            raise ValueError("Invalid JWT.")
+        payload = token_parts[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.b64decode(payload, altchars=b"-_", validate=True))
+    except (ValueError, UnicodeDecodeError, binascii.Error) as error:
+        raise HTTPException(status_code=401, detail="Your session token is invalid.") from error
+    if not isinstance(claims, dict):
+        raise HTTPException(status_code=401, detail="Your session token is invalid.")
+    if claims.get("aal") != "aal2":
+        raise HTTPException(
+            status_code=403,
+            detail="Complete multi-factor authentication to continue.",
+        )
+
+    try:
+        return UUID(response.json()["id"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=401, detail="Supabase returned an invalid user.") from error
 
 
 class ImportRequest(BaseModel):
@@ -26,8 +103,15 @@ def health():
     return {"ok": True, "db_time": row[0].isoformat()}
 
 
+@app.get("/api/config")
+def public_config():
+    url, anon_key = supabase_config()
+    # returns following for FE to use for auth
+    return {"supabase_url": url, "supabase_anon_key": anon_key}
+
+
 @app.post("/api/import")
-def import_calendar(req: ImportRequest):
+def import_calendar(req: ImportRequest, user_id: UUID = Depends(authenticated_user)):
     #Download and parse through the related info on events, dates, etc
     try:
         url = normalize_url(req.url)
@@ -54,7 +138,8 @@ def import_calendar(req: ImportRequest):
         existing_names = {
             row[0]
             for row in conn.execute(
-                "SELECT name FROM imported_calendar_sources"
+                "SELECT name FROM imported_calendar_sources WHERE user_id = %s",
+                (user_id,),
             ).fetchall()
         }
         unique_name = name
@@ -65,10 +150,11 @@ def import_calendar(req: ImportRequest):
 
         source_id = conn.execute(
             """
-            insert into imported_calendar_sources (name, ics_url) values (%s, %s)
+            insert into imported_calendar_sources (user_id, name, ics_url)
+            values (%s, %s, %s)
             returning calendar_id
             """,
-            (unique_name, url),
+            (user_id, unique_name, url),
         ).fetchone()[0]
 
         with conn.cursor() as cur:
@@ -86,14 +172,16 @@ def import_calendar(req: ImportRequest):
 
 
 @app.get("/api/calendars")
-def list_calendars():
+def list_calendars(user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
         rows = conn.execute(
             """
             select calendar_id, name, created_at
             from imported_calendar_sources
+            where user_id = %s
             order by created_at desc
-            """
+            """,
+            (user_id,),
         ).fetchall()
     return [
         {
@@ -106,7 +194,7 @@ def list_calendars():
 
 
 @app.get("/api/events")
-def list_events():
+def list_events(user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
         rows = conn.execute(
             """
@@ -114,10 +202,11 @@ def list_events():
                    e.location, s.name, s.created_at, e.event_id
             from imported_events e
             join imported_calendar_sources s on s.calendar_id = e.source_id
-            where e.trashed_at is null
+            where e.trashed_at is null and s.user_id = %s
             order by e.start_utc, s.created_at desc
             limit 500
-            """
+            """,
+            (user_id,),
         ).fetchall()
     return [
         {
@@ -136,15 +225,19 @@ def list_events():
 
 
 @app.post("/api/events/{event_id}/trash")
-def trash_event(event_id: UUID):
+def trash_event(event_id: UUID, user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
         result = conn.execute(
             """
             update imported_events
             set trashed_at = now()
             where event_id = %s and trashed_at is null
+              and exists (
+                  select 1 from imported_calendar_sources s
+                  where s.calendar_id = imported_events.source_id and s.user_id = %s
+              )
             """,
-            (event_id,),
+            (event_id, user_id),
         )
         if not result.rowcount:
             raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
@@ -152,13 +245,18 @@ def trash_event(event_id: UUID):
 
 
 @app.get("/api/trash")
-def list_trash():
+def list_trash(user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
         conn.execute(
             """
             delete from imported_events
             where trashed_at <= now() - interval '336 hours'
-            """
+              and exists (
+                  select 1 from imported_calendar_sources s
+                  where s.calendar_id = imported_events.source_id and s.user_id = %s
+              )
+            """,
+            (user_id,),
         )
         rows = conn.execute(
             """
@@ -166,9 +264,10 @@ def list_trash():
                    e.trashed_at + interval '336 hours'
             from imported_events e
             join imported_calendar_sources s on s.calendar_id = e.source_id
-            where e.trashed_at > now() - interval '336 hours'
+            where e.trashed_at > now() - interval '336 hours' and s.user_id = %s
             order by e.trashed_at desc, e.event_id
-            """
+            """,
+            (user_id,),
         ).fetchall()
     return [
         {
@@ -183,7 +282,10 @@ def list_trash():
 
 
 @app.post("/api/trash/restore")
-def restore_events(selection: TrashSelection):
+def restore_events(
+    selection: TrashSelection,
+    user_id: UUID = Depends(authenticated_user),
+):
     with get_conn() as conn:
         result = conn.execute(
             """
@@ -191,29 +293,49 @@ def restore_events(selection: TrashSelection):
             set trashed_at = null
             where event_id = any(%s::uuid[])
               and trashed_at > now() - interval '336 hours'
+              and exists (
+                  select 1 from imported_calendar_sources s
+                  where s.calendar_id = imported_events.source_id and s.user_id = %s
+              )
             """,
-            (selection.event_ids,),
+            (selection.event_ids, user_id),
         )
         return {"restored": result.rowcount}
 
 
 @app.post("/api/trash/delete")
-def delete_trashed_events(selection: TrashSelection):
+def delete_trashed_events(
+    selection: TrashSelection,
+    user_id: UUID = Depends(authenticated_user),
+):
     with get_conn() as conn:
         result = conn.execute(
             """
-            delete from imported_events
-            where event_id = any(%s::uuid[]) and trashed_at is not null
+            delete from imported_events e
+            using imported_calendar_sources s
+            where e.source_id = s.calendar_id
+              and e.event_id = any(%s::uuid[])
+              and e.trashed_at is not null
+              and s.user_id = %s
             """,
-            (selection.event_ids,),
+            (selection.event_ids, user_id),
         )
         return {"deleted": result.rowcount}
 
 
 @app.delete("/api/trash")
-def empty_trash():
+def empty_trash(user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
-        result = conn.execute("delete from imported_events where trashed_at is not null")
+        result = conn.execute(
+            """
+            delete from imported_events e
+            using imported_calendar_sources s
+            where e.source_id = s.calendar_id
+              and e.trashed_at is not null
+              and s.user_id = %s
+            """,
+            (user_id,),
+        )
         return {"deleted": result.rowcount}
 
 

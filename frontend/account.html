@@ -1,0 +1,103 @@
+<!-- new html file to rmeove issues related to prev html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · MyTime</title>
+  <link rel="stylesheet" href="account.css">
+</head>
+<body>
+<header>   
+  <h3 style="text-align: left;">MyTime Logo</h3>
+  <label>Language</label>
+  <select><option>English</option><option>Español</option><option>中文</option></select>
+</header>
+
+  <main>
+    <section class="card" id="login">
+      <div class="inner">
+        <p class="step">Step 1 of 2</p>
+        <h1>Log in</h1>
+      <p id="auth-status" class="auth-status" role="status" aria-live="polite" hidden></p>
+        <form id="login-form">
+          <label for="email">Email</label>
+          <input class="field" type="email" id="email" autocomplete="email" required>
+          <label for="pass">Password</label>
+          <input class="field" type="password" id="pass" autocomplete="current-password" required>
+          <p class="right"><a href="#forgot">Forgot password?</a></p>
+          <button class="primary" type="submit">Log in</button>
+        </form>
+        <p class="foot">Don’t have an account? <a href="#signup">Sign up</a></p>
+      </div>
+    </section>
+
+    <section class="card" id="2fa" hidden>
+      <div class="inner">
+        <p class="step">Step 2 of 2</p>
+        <h1>Enter your code</h1>
+        <fieldset disabled>
+          <legend>Get my code by</legend>
+          <label class="opt"><input type="radio" name="method"> Authenticator app</label>
+          <label class="opt"><input type="radio" name="method"> Text message (SMS)</label>
+          <label class="opt"><input type="radio" name="method"> Email</label>
+        </fieldset>
+        <label for="code">6-digit code</label>
+
+        <input class="field code" type="text" id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" disabled>
+        <button class="primary" type="button" disabled>Verify</button>
+        <a href="#login" class="back">Back to login</a>
+      </div>
+    </section>
+
+    <section class="card" id="signup" hidden>
+      <div class="inner">
+        <h1>Create your account</h1>
+        <form id="signup-form">
+          <label for="signup-username">Username</label>
+          <input class="field" type="text" id="signup-username" autocomplete="nickname" required>
+          <label for="su-email">Email</label>
+          <input class="field" type="email" id="su-email" autocomplete="email" required>
+          <label for="su-pass">Password</label>
+          <input class="field" type="password" id="su-pass" autocomplete="new-password" required>
+          <label for="su-pass2">Confirm password</label>
+          <input class="field" type="password" id="su-pass2" autocomplete="new-password" required>
+          <button class="primary" type="submit">Sign up</button>
+        </form>
+        <p class="foot">Already have an account? <a href="#login">Log in</a></p>
+      </div>
+    </section>
+
+    <section class="card" id="forgot" hidden>
+      <div class="inner">
+        <h1>Reset your password</h1>
+        <p class="step">Enter your account email and we’ll send you a reset link.</p>
+        <form id="forgot-form">
+          <label for="forgot-email">Email</label>
+          <input class="field" type="email" id="forgot-email" autocomplete="email" required>
+          <button class="primary" type="submit">Send reset link</button>
+        </form>
+        <p class="foot"><a href="#login">Back to log in</a></p>
+      </div>
+    </section>
+
+    <section class="card" id="reset" hidden>
+      <div class="inner">
+        <h1>Choose a new password</h1>
+        <form id="reset-form">
+          <label for="reset-password">New password</label>
+          <input class="field" type="password" id="reset-password" autocomplete="new-password" minlength="8" required>
+          <label for="reset-password-confirm">Confirm new password</label>
+          <input class="field" type="password" id="reset-password-confirm" autocomplete="new-password" minlength="8" required>
+          <button class="primary" type="submit">Update password</button>
+        </form>
+        <p class="foot"><a href="#login">Back to log in</a></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>

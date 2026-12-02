@@ -25,7 +25,7 @@ function updateControls() {
 }
 
 async function requestTrash(path, options) {
-    const response = await fetch(path, options);
+    const response = await mytimeAuth.apiFetch(path, options);
     const data = await response.json().catch(() => null);
     if (!response.ok || data === null) {
         throw new Error(data?.detail || "The server could not complete the Trash bin request.");

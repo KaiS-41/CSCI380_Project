@@ -73,6 +73,17 @@ main {
 }
 .card .btn { margin-top: 6px; }
 .card.center { align-items: center; text-align: center; gap: 8px; }
+.login-form { width: 100%; display: grid; gap: 7px; text-align: left; }
+.login-form label { font-size: 12px; font-weight: 600; }
+.login-form input {
+  min-height: 38px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.login-form button { margin-top: 4px; }
+.login-status { color: #8d2020; font-size: 12px; }
 
 /* Up next list */
 .section-label { color: var(--muted); font-weight: 500; font-size: 12px; margin-bottom: 2px; }
