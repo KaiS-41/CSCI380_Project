@@ -64,12 +64,11 @@
               <p id="selected-event-location" class="detail-line" hidden></p>
               <p id="selected-event-calendar" class="detail-line"></p>
   
-              <div class="label-picker">            
-                <!-- <button  class="button danger" type="button">Move to trash</button> -->
-                <button type="button" aria-disabled="true" class="button full">
-                  <span class="dot work-dot" aria-hidden="true"></span>Work <span class="chevron">⌄</span>
-                </button>
-              </div>
+              <fieldset id="event-label-picker" class="label-picker" hidden>
+                <legend>Event labels</legend>
+                <div id="event-label-options"></div>
+              </fieldset>
+              <p id="event-label-status" role="status" hidden></p>
               <div class="row two">
                 <label class="check"><input type="checkbox" disabled>Done</label>
                 <button type="button" aria-disabled="true" class="button">Notify ⌄</button>
@@ -80,9 +79,8 @@
           </section>
           <section class="panel box labels">
             <h2>Labels <span>Show / hide</span></h2>
-            <div class="label-item"><label class="check"><input type="checkbox" checked disabled>Work</label><span class="dot work-dot" aria-hidden="true"></span></div>
-            <div class="label-item"><label class="check"><input type="checkbox" checked disabled>Health</label><span class="dot health-dot" aria-hidden="true"></span></div>
-            <div class="label-item"><label class="check"><input type="checkbox" disabled>Personal</label><span class="dot personal-dot" aria-hidden="true"></span></div>
+            <p id="calendar-label-status" class="muted" role="status">Loading labels...</p>
+            <div id="calendar-label-list"></div>
           </section>
           <div class="check-in">
             <span class="icon icon-check" aria-hidden="true"></span>
