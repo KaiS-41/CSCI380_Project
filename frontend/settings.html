@@ -68,17 +68,21 @@
                             <span class="icon icon-target" aria-hidden="true"></span>Goals
                         </h2>
                         <div class="settings-fields">
-                            <div class="row goal-row">
-                                <input type="text" aria-label="Goal" placeholder="Goal">
-                                <input type="number" aria-label="Hrs" placeholder="Hrs">
-                                <button type="button" aria-disabled="true" class="button ">Priority ⌄</button>
-                            </div>
-                            <div class="row goal-row">
-                                <input type="text" aria-label="Goal" placeholder="Goal">
-                                <input type="number" aria-label="Hrs" placeholder="Hrs">
-                                <button type="button" aria-disabled="true" class="button ">Priority ⌄</button>
-                            </div>
-                            <button type="button" aria-disabled="true" class="button dashed">+ Add goal</button>
+                            <div id="goal-list" class="settings-fields label-list" role="region" aria-label="Goals" tabindex="0"></div>
+                            <button type="button" id="add-goal" class="button dashed" disabled>+ Add goal</button>
+                            <template id="goal-row">
+                                <div class="row goal-row">
+                                    <input type="text" aria-label="Goal" placeholder="Goal">
+                                    <input type="number" aria-label="Hours" placeholder="Hrs" min="0" step="any">
+                                    <select class="button" aria-label="Priority">
+                                        <option value="">Priority</option>
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="high">High</option>
+                                    </select>
+                                    <button type="button" class="button small" aria-label="Remove goal">Remove</button>
+                                </div>
+                            </template>
                             <h3>AI can schedule events between</h3>
                             <div class="row times">
                                 <button type="button" aria-disabled="true" class="button ">Start time ⌄</button>
@@ -112,25 +116,18 @@
                             <span class="icon icon-tag" aria-hidden="true"></span>Labels (groups)
                         </h2>
                         <div class="settings-fields">
-                            <div class="row input-action">
-                                <input type="text" aria-label="Label name" placeholder="Label name">
-                                <label class="check">
-                                    <input type="checkbox" checked>Show
-                                </label>
-                            </div>
-                            <div class="row input-action">
-                                <input type="text" aria-label="Label name" placeholder="Label name">
-                                <label class="check">
-                                    <input type="checkbox" checked>Show
-                                </label>
-                            </div>
-                            <div class="row input-action">
-                                <input type="text" aria-label="Label name" placeholder="Label name">
-                                <label class="check">
-                                    <input type="checkbox" checked>Show
-                                </label>
-                            </div>
-                            <button type="button" aria-disabled="true" class="button dashed">+ New label (1–64 characters)</button>
+                            <div id="label-list" class="settings-fields label-list" role="region" aria-label="Calendar labels" tabindex="0"></div>
+                            <p id="label-list-status" class="settings-status" role="status">Loading labels...</p>
+                            <button type="button" id="add-label" class="button dashed" disabled>+ New label</button>
+                            <template id="label-row">
+                                <form class="settings-fields label-editor">
+                                    <div class="row input-action">
+                                        <input name="name" type="text" aria-label="Label name" placeholder="Label name" required maxlength="64">
+                                        <label class="check"><input name="show" type="checkbox" checked>Show</label>
+                                        <button type="button" class="button small" aria-label="Remove label">Remove</button>
+                                    </div>
+                                </form>
+                            </template>
                         </div>
                     </section>
                     <section class="panel box settings-card">
@@ -161,7 +158,8 @@
                     </section>
                 </div>
                 <div class="save-settings">
-                    <button type="button" aria-disabled="true" class="button primary">Save</button>
+                    <p id="save-settings-status" class="settings-status" role="status"></p>
+                    <button type="button" id="save-settings-button" class="button primary" disabled>Save</button>
                 </div>
             </main>
         </div>

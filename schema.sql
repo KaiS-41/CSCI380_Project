@@ -167,3 +167,7 @@ alter table user_scheduling_preferences enable row level security;
 alter table user_scheduling_windows enable row level security;
 alter table calendar_labels enable row level security;
 alter table calendar_event_labels enable row level security;
+
+alter table user_goals
+  add column if not exists hours double precision check (hours >= 0 and hours < 'Infinity'::double precision),
+  add column if not exists priority text check (priority in ('low', 'medium', 'high'));

@@ -1,5 +1,5 @@
 ﻿from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -28,6 +28,24 @@ class Label(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
     notes: str | None = None
     is_hidden: bool = False
+
+
+class SettingsGoal(BaseModel):
+    goal_id: UUID
+    title: NonBlank
+    hours: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    priority: Literal["low", "medium", "high"] | None = None
+
+
+class SettingsLabel(Label):
+    label_id: UUID
+
+
+class SettingsChanges(BaseModel):
+    goals: list[SettingsGoal]
+    labels: list[SettingsLabel]
+    removed_goals: list[UUID]
+    removed_labels: list[UUID]
 
 
 class SchedulingWindow(BaseModel):
@@ -65,7 +83,7 @@ def read_personalization(user_id: UUID) -> dict:
     with get_conn() as conn, conn.cursor(row_factory=dict_row) as cursor:
         cursor.execute("set transaction isolation level repeatable read read only")
         goals = cursor.execute(
-            """select goal_id, title, notes, target_date, completed_at
+            """select goal_id, title, notes, target_date, completed_at, hours, priority
                from user_goals where user_id = %s order by created_at, goal_id""",
             (user_id,),
         ).fetchall()
@@ -98,6 +116,44 @@ def personalization_router(authenticated_user) -> APIRouter:
     @router.get("")
     def get_personalization(user_id: CurrentUser):
         return read_personalization(user_id)
+
+    @router.patch("", status_code=204)
+    def save_settings(changes: SettingsChanges, user_id: CurrentUser):
+        try:
+            with get_conn() as conn:
+                conn.execute("select pg_advisory_xact_lock(hashtext(%s))", (str(user_id),))
+                conn.execute(
+                    "delete from user_goals where user_id = %s and goal_id = any(%s::uuid[])",
+                    (user_id, changes.removed_goals),
+                )
+                conn.execute(
+                    "delete from calendar_labels where user_id = %s and label_id = any(%s::uuid[])",
+                    (user_id, changes.removed_labels),
+                )
+                for goal in changes.goals:
+                    result = conn.execute(
+                        """insert into user_goals (goal_id, user_id, title, hours, priority)
+                           values (%s, %s, %s, %s, %s)
+                           on conflict (goal_id) do update set
+                             title = excluded.title, hours = excluded.hours, priority = excluded.priority
+                           where user_goals.user_id = excluded.user_id""",
+                        (goal.goal_id, user_id, goal.title, goal.hours, goal.priority),
+                    )
+                    if not result.rowcount:
+                        raise HTTPException(status_code=404, detail="Goal unavailable.")
+                for label in changes.labels:
+                    result = conn.execute(
+                        """insert into calendar_labels (label_id, user_id, name, notes, is_hidden)
+                           values (%s, %s, %s, %s, %s)
+                           on conflict (label_id) do update set
+                             name = excluded.name, is_hidden = excluded.is_hidden
+                           where calendar_labels.user_id = excluded.user_id""",
+                        (label.label_id, user_id, label.name, label.notes, label.is_hidden),
+                    )
+                    if not result.rowcount:
+                        raise HTTPException(status_code=404, detail="Label unavailable.")
+        except UniqueViolation as error:
+            raise HTTPException(status_code=409, detail="Label names must be unique.") from error
 
     @router.put("/goals/{goal_id}")
     def save_goal(goal_id: UUID, goal: Goal, user_id: CurrentUser):
@@ -139,6 +195,14 @@ def personalization_router(authenticated_user) -> APIRouter:
         except UniqueViolation as error:
             raise HTTPException(status_code=409, detail="You already have a label with that name.") from error
         return saved
+
+    @router.delete("/labels/{label_id}", status_code=204)
+    def remove_label(label_id: UUID, user_id: CurrentUser):
+        with get_conn() as conn:
+            conn.execute(
+                "delete from calendar_labels where label_id = %s and user_id = %s",
+                (label_id, user_id),
+            )
 
     @router.put("/scheduling")
     def save_scheduling(scheduling: Scheduling, user_id: CurrentUser):
