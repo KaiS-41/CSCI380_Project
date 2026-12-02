@@ -75,7 +75,7 @@ function render() {
   if (task) {
     $("nowLabel").textContent = `${label}, ${task.start} - ${task.end}`;
     $("nowTitle").textContent = task.title;
-    $("nowPriority").textContent = task.fixed ? "From your calendar" : `${task.priority} priority`;
+        $("nowPriority").textContent = task.fixed ? "From your calendar" : "Added in MyTime";
     $("markDoneBtn").hidden = false;
     $("markDoneBtn").dataset.taskId = task.id;
   } else {
