@@ -175,7 +175,10 @@ async function buildSchedule() {
     return { loggedIn: false, user: local.user, calendars: [], tasks: [], lastSynced: null };
   }
 
-  const [events, calendars] = await Promise.all([request("/api/events"), request("/api/calendars")]);
+    const [events, calendars] = await Promise.all([
+    request("/api/events?include_personal=true"),
+    request("/api/calendars?include_personal=true"),
+  ]);
 
   const tasks = events
     .filter((e) => !e.all_day && isToday(new Date(e.start)))
@@ -188,7 +191,7 @@ async function buildSchedule() {
         start: hhmm(start),
         end: isToday(end) ? hhmm(end) : "23:59", // events that run past midnight end at 23:59 today
         priority: "",
-        fixed: true, // it came from your calendar
+                fixed: e.imported, // true = from an imported calendar, false = added in MyTime
         done: local.doneKeys.includes(eventKey(e)),
       };
     });
