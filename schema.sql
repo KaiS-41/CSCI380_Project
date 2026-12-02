@@ -196,3 +196,7 @@ create index if not exists imported_event_labels_owner_label_idx
   on imported_event_labels (user_id, label_id);
 
 alter table imported_event_labels enable row level security;
+
+-- Each account gets one default MyTime calendar on its first calendar load or Apply.
+create unique index if not exists calendars_mytime_owner_idx
+  on calendars (user_id) where kind = 'personal' and name = 'MyTime';

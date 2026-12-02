@@ -48,83 +48,33 @@
                                 <span class="icon icon-spark" aria-hidden="true"></span> Chat
                             </h2>
                         </div>
-                        <div class="conversation">
+                        <div class="conversation" id="conversation" role="log">
                             <div class="message assistant">
                                 <span class="message-author">MyTime AI</span>
-                                <p>I can help you make room in your calendar. What would you like to change?</p>
-                            </div>
-                            <div class="message you">
-                                <span class="message-author">You</span>
-                                <p>Move my afternoon walk to Friday and add a short reading break on Wednesday.</p>
-                            </div>
-                            <div class="message assistant">
-                                <span class="message-author">MyTime AI</span>
-                                <p>How much time should I set aside for the reading break?</p>
-                            </div>
-                            <div class="message you">
-                                <span class="message-author">You</span>
-                                <p>30 minutes after lunch.</p>
-                            </div>
-                            <div class="message assistant">
-                                <span class="message-author">MyTime AI</span>
-                                <p>I’ve updated the preview with those changes. You can review them before applying.</p>
+                                <p>Hello, I am MyTime, I can add, remove, and move non-imported events for you based on your request. What would you like me to do today?</p>
                             </div>
                         </div>
-                        <div class="compose">
+                        <form class="compose" id="chat-form">
                             <div class="quick-actions">
-                                <button type="button" aria-disabled="true" class="button ">Add event</button>
-                                <button type="button" aria-disabled="true" class="button ">Remove event</button>
-                                <button type="button" aria-disabled="true" class="button ">Move event</button>
+                                <button type="button" class="button" data-prompt="Add an event ">Add event</button>
+                                <button type="button" class="button" data-prompt="Remove ">Remove event</button>
+                                <button type="button" class="button" data-prompt="Move ">Move event</button>
                             </div>
                             <div class="row input-action">
-                                <input type="text" aria-label="Type a message" placeholder="Type a message">
-                                <button type="button" aria-disabled="true" class="button primary">Send</button>
+                                <input id="chat-input" type="text" aria-label="Type a message" placeholder="Type a message" maxlength="4000" required>
+                                <button id="chat-send" type="submit" class="button primary" disabled>Send</button>
                             </div>
-                        </div>
+                        </form>
                     </section>
                     <section class="panel preview-panel">
                         <div class="panel-head">
                             <h2>Schedule preview</h2>
-                            <span class="subtle">Oct 12–18</span>
                         </div>
-                        <div class="previews">
-                            <div class="preview-item ">
-                                <div>
-                                    <strong>Project focus</strong>
-                                    <small>Wed · 9:00 AM</small>
-                                </div>
-                            </div>
-                            <div class="preview-item added">
-                                <div>
-                                    <strong>Reading break</strong>
-                                    <small>Wed · 1:00 PM</small>
-                                </div>
-                                <span class="badge added">Added</span>
-                            </div>
-                            <div class="preview-item moved">
-                                <div>
-                                    <strong>Afternoon walk</strong>
-                                    <small>Fri · 3:00 PM</small>
-                                </div>
-                                <span class="badge moved">Moved</span>
-                            </div>
-                            <div class="preview-item removed">
-                                <div>
-                                    <strong>Afternoon walk</strong>
-                                    <small>Mon · 3:00 PM</small>
-                                </div>
-                                <span class="badge removed">Removed</span>
-                            </div>
-                            <div class="preview-item ">
-                                <div>
-                                    <strong>Weekly reset</strong>
-                                    <small>Sun · 11:00 AM</small>
-                                </div>
-                            </div>
-                        </div>
+                        <div class="previews" id="schedule-preview"></div>
+                        <p id="chat-status" role="status" aria-live="polite"></p>
                         <div class="preview-actions row two">
-                            <button type="button" aria-disabled="true" class="button primary">Apply</button>
-                            <button type="button" aria-disabled="true" class="button ">Undo</button>
+                            <button id="apply-draft" type="button" class="button primary" disabled>Apply</button>
+                            <button id="undo-draft" type="button" class="button" disabled>Undo</button>
                         </div>
                     </section>
                 </div>
@@ -132,5 +82,6 @@
         </div>
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="auth.js"></script>
+        <script src="ai-chat.js" defer></script>
     </body>
 </html>

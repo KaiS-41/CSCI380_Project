@@ -27,7 +27,7 @@ const hiddenLabelIds = new Set();
 const savingEventLabels = new Set();
 
 // stores the events and changes based on view init.
-let importedEvents = [];
+let calendarEvents = [];
 let selectedEvent = null;
 const allCalendarsValue = "__all_calendars__";
 let currentView = "week";
@@ -58,7 +58,7 @@ function dateKey(date) {
 }
 
 function eventDateKey(event) {
-    if (event.all_day) {
+    if (event.all_day && event.imported) {
         return new Date(event.start).toISOString().slice(0, 10);
     }
     return dateKey(new Date(event.start));
@@ -117,7 +117,9 @@ function formatEventTime(event) {
 }
 
 function formatSelectedEventTime(event) {
-    const start = new Date(event.start);
+    const start = event.all_day && event.imported
+        ? new Date(`${eventDateKey(event)}T00:00:00`)
+        : new Date(event.start);
     const date = new Intl.DateTimeFormat(undefined, {
         weekday: "short",
         month: "short",
@@ -294,7 +296,7 @@ function populateCalendarFilter(calendars) {
             dateStyle: "medium",
             timeStyle: "medium",
         }).format(importedAt);
-        option.textContent = `${calendar.name} — ${formattedImportTime}`;
+        option.textContent = calendar.imported ? `${calendar.name} — ${formattedImportTime}` : calendar.name;
         options.push(option);
     }
 
@@ -306,7 +308,7 @@ function populateCalendarFilter(calendars) {
     } else if (options.length === 0) {
         const emptyOption = document.createElement("option");
         emptyOption.value = "";
-        emptyOption.textContent = "No imported calendars";
+        emptyOption.textContent = "No calendars";
         calendarFilter.replaceChildren(emptyOption);
         calendarFilter.disabled = true;
         return;
@@ -321,7 +323,7 @@ function renderCalendar() {
     const dates = getVisibleDates();
     const eventsByDate = new Map();
     const selectedSourceId = calendarFilter.value;
-    const visibleEvents = importedEvents.filter((event) =>
+    const visibleEvents = calendarEvents.filter((event) =>
         (selectedSourceId === allCalendarsValue || event.source_id === selectedSourceId)
         && !(eventLabelIds.get(event.event_id) ?? []).some((id) => hiddenLabelIds.has(id)),
     );
@@ -391,8 +393,8 @@ function renderCalendar() {
     }
 
     calendarStatus.textContent = visibleEventCount
-        ? `Showing ${visibleEventCount} imported event${visibleEventCount === 1 ? "" : "s"}.`
-        : "No imported events in this period.";
+        ? `Showing ${visibleEventCount} event${visibleEventCount === 1 ? "" : "s"}.`
+        : "No events in this period.";
     renderSelectedEvent();
 }
 
@@ -441,7 +443,7 @@ trashEventButton.addEventListener("click", async () => {
             const data = await response.json().catch(() => ({}));
             throw new Error(data.detail || "Could not move the event to trash.");
         }
-        importedEvents = importedEvents.filter((entry) => entry.event_id !== event.event_id);
+        calendarEvents = calendarEvents.filter((entry) => entry.event_id !== event.event_id);
         renderCalendar();
         trashEventStatus.textContent = `Moved “${event.title}” to the Trash bin.`;
     } catch (error) {
@@ -455,8 +457,8 @@ trashEventButton.addEventListener("click", async () => {
 async function loadImportedEvents() {
     try {
         const [eventsResponse, calendarsResponse] = await Promise.all([
-            mytimeAuth.apiFetch("/api/events"),
-            mytimeAuth.apiFetch("/api/calendars"),
+            mytimeAuth.apiFetch("/api/events?include_personal=true"),
+            mytimeAuth.apiFetch("/api/calendars?include_personal=true"),
         ]);
         const [events, calendars] = await Promise.all([
             eventsResponse.json(),
@@ -466,12 +468,12 @@ async function loadImportedEvents() {
             throw new Error(events.detail || "The server could not load calendar events.");
         }
         if (!calendarsResponse.ok) {
-            throw new Error(calendars.detail || "The server could not load imported calendars.");
+            throw new Error(calendars.detail || "The server could not load calendars.");
         }
         if (!Array.isArray(events) || !Array.isArray(calendars)) {
             throw new Error("The server returned an invalid calendar response.");
         }
-        importedEvents = events;
+        calendarEvents = events;
         populateCalendarFilter(calendars);
         renderCalendar();
     } catch (error) {
@@ -481,8 +483,8 @@ async function loadImportedEvents() {
         calendarFilter.replaceChildren(errorOption);
         calendarFilter.disabled = true;
         calendarStatus.textContent = error instanceof Error
-            ? `Could not load imported events: ${error.message}`
-            : "Could not load imported events from the server.";
+            ? `Could not load events: ${error.message}`
+            : "Could not load events from the server.";
     }
 }
 
