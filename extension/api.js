@@ -175,7 +175,7 @@ async function buildSchedule() {
     return { loggedIn: false, user: local.user, calendars: [], tasks: [], lastSynced: null };
   }
 
-    const [events, calendars] = await Promise.all([
+  const [events, calendars] = await Promise.all([
     request("/api/events?include_personal=true"),
     request("/api/calendars?include_personal=true"),
   ]);
@@ -191,7 +191,7 @@ async function buildSchedule() {
         start: hhmm(start),
         end: isToday(end) ? hhmm(end) : "23:59", // events that run past midnight end at 23:59 today
         priority: "",
-                fixed: e.imported, // true = from an imported calendar, false = added in MyTime
+        fixed: e.imported, // true = from an imported calendar, false = added in MyTime
         done: local.doneKeys.includes(eventKey(e)),
       };
     });
@@ -252,17 +252,16 @@ const api = {
       { email, password },
       config,
     );
-    const factors = await authRequest(
-      "/auth/v1/factors",
+    // Supabase has no "list factors" endpoint for users. The user record includes them.
+    const user = await authRequest(
+      "/auth/v1/user",
       null,
       config,
       session.access_token,
       "GET",
     );
-    if (!Array.isArray(factors.totp)) {
-      throw new Error("Supabase returned an invalid authenticator factor list.");
-    }
-    const factor = factors.totp.find((item) => item.status === "verified");
+    const factors = Array.isArray(user.factors) ? user.factors : [];
+    const factor = factors.find((item) => item.factor_type === "totp" && item.status === "verified");
     if (!factor) {
       return { mfaSetupRequired: true };
     }
