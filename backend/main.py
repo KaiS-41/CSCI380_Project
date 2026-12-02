@@ -9,7 +9,7 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
@@ -100,7 +100,7 @@ class TrashSelection(BaseModel):
 
 
 class EventLabelSelection(BaseModel):
-    label_ids: set[UUID]
+    label_ids: set[UUID] = Field(max_length=1)
 
 
 @app.get("/api/health")
@@ -234,7 +234,7 @@ def calendar_labels(user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
         conn.execute("set transaction isolation level repeatable read read only")
         labels = conn.execute(
-            """select label_id, name, notes, is_hidden from calendar_labels
+            """select label_id, name, notes, color from calendar_labels
                where user_id = %s order by lower(name), label_id""",
             (user_id,),
         ).fetchall()
@@ -254,8 +254,8 @@ def calendar_labels(user_id: UUID = Depends(authenticated_user)):
         ).fetchall()
     return {
         "labels": [
-            {"label_id": label_id, "name": name, "notes": notes, "is_hidden": hidden}
-            for label_id, name, notes, hidden in labels
+            {"label_id": label_id, "name": name, "notes": notes, "color": color}
+            for label_id, name, notes, color in labels
         ],
         "assignments": {str(event_id): label_ids for event_id, label_ids in assignments},
     }

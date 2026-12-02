@@ -132,11 +132,13 @@ const savedLabels = new Map();
 const removedGoals = new Set();
 const removedLabels = new Set();
 
+const defaultLabelColor = "#5145BD";
+
 function appendLabel(label = {}) {
     const row = document.getElementById("label-row").content.firstElementChild.cloneNode(true);
     row.dataset.id = label.label_id ?? crypto.randomUUID();
     row.elements.namedItem("name").value = label.name ?? "";
-    row.elements.namedItem("show").checked = !label.is_hidden;
+    row.elements.namedItem("color").value = label.color ?? defaultLabelColor;
     row.addEventListener("submit", (event) => {
         event.preventDefault();
     });
@@ -186,11 +188,15 @@ function readLabel(row) {
     const saved = savedLabels.get(row.dataset.id);
     if (!name && !saved) return null;
     if (!name) throw new Error("Enter a name for each label you want to keep.");
+    const hex = row.elements.namedItem("color").value.trim().replace(/^#/, "");
+    if (hex && !/^(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) {
+        throw new Error(`Enter a valid hex color for "${name}", such as #5145BD.`);
+    }
     return {
         label_id: row.dataset.id,
         name,
         notes: saved?.notes ?? null,
-        is_hidden: !row.elements.namedItem("show").checked,
+        color: hex ? `#${hex.toUpperCase()}` : defaultLabelColor,
     };
 }
 
@@ -268,6 +274,10 @@ saveButton.addEventListener("click", async () => {
         removedLabels.clear();
         goals.forEach((goal) => savedGoals.set(goal.goal_id, goal));
         labels.forEach((label) => savedLabels.set(label.label_id, label));
+        for (const row of labelList.children) {
+            const label = savedLabels.get(row.dataset.id);
+            if (label) row.elements.namedItem("color").value = label.color;
+        }
         if (scheduling) renderScheduling(scheduling);
         saveStatus.textContent = "Saved.";
     } catch (error) {
@@ -290,8 +300,8 @@ async function loadSettings() {
             appendGoal();
             appendGoal();
         }
-        for (const { label_id, name, notes, is_hidden } of labels) {
-            const label = { label_id, name, notes, is_hidden };
+        for (const { label_id, name, notes, color } of labels) {
+            const label = { label_id, name, notes, color };
             savedLabels.set(label_id, label);
             appendLabel(label);
         }
