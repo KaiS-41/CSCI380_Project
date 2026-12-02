@@ -41,13 +41,6 @@ class SettingsLabel(Label):
     label_id: UUID
 
 
-class SettingsChanges(BaseModel):
-    goals: list[SettingsGoal]
-    labels: list[SettingsLabel]
-    removed_goals: list[UUID]
-    removed_labels: list[UUID]
-
-
 class SchedulingWindow(BaseModel):
     weekday: int = Field(ge=1, le=7)
     start_local: ClockTime
@@ -78,6 +71,52 @@ class Scheduling(BaseModel):
         return value
 
 
+class SettingsChanges(BaseModel):
+    goals: list[SettingsGoal]
+    labels: list[SettingsLabel]
+    removed_goals: list[UUID]
+    removed_labels: list[UUID]
+    scheduling: Scheduling | None = None
+
+
+def read_scheduling(cursor, user_id: UUID) -> dict:
+    rows = cursor.execute(
+        """select p.time_zone, w.weekday, w.start_local::text as start_local,
+                  w.end_local::text as end_local
+           from user_scheduling_preferences p
+           left join user_scheduling_windows w using (user_id)
+           where p.user_id = %s
+           order by w.weekday, w.start_local, w.end_local""",
+        (user_id,),
+    ).fetchall()
+    return {
+        "time_zone": rows[0]["time_zone"] if rows else None,
+        "windows": [
+            {key: row[key] for key in ("weekday", "start_local", "end_local")}
+            for row in rows if row["weekday"] is not None
+        ],
+    }
+
+
+def write_scheduling(conn, user_id: UUID, scheduling: Scheduling):
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """insert into user_scheduling_preferences (user_id, time_zone)
+                   values (%s, %s)
+                   on conflict (user_id) do update set time_zone = excluded.time_zone""",
+                (user_id, scheduling.time_zone),
+            )
+            cursor.execute("delete from user_scheduling_windows where user_id = %s", (user_id,))
+            cursor.executemany(
+                """insert into user_scheduling_windows (user_id, weekday, start_local, end_local)
+                   values (%s, %s, %s::time, %s::time)""",
+                [(user_id, row.weekday, row.start_local, row.end_local) for row in scheduling.windows],
+            )
+    except UniqueViolation as error:
+        raise HTTPException(status_code=409, detail="Remove duplicate scheduling windows.") from error
+
+
 def read_personalization(user_id: UUID) -> dict:
     """Load the private planner inputs for an authenticated user."""
     with get_conn() as conn, conn.cursor(row_factory=dict_row) as cursor:
@@ -92,20 +131,11 @@ def read_personalization(user_id: UUID) -> dict:
                from calendar_labels where user_id = %s order by lower(name), label_id""",
             (user_id,),
         ).fetchall()
-        preferences = cursor.execute(
-            "select time_zone from user_scheduling_preferences where user_id = %s",
-            (user_id,),
-        ).fetchone()
-        windows = cursor.execute(
-            """select weekday, start_local::text as start_local, end_local::text as end_local
-               from user_scheduling_windows where user_id = %s
-               order by weekday, user_scheduling_windows.start_local, user_scheduling_windows.end_local""",
-            (user_id,),
-        ).fetchall()
+        scheduling = read_scheduling(cursor, user_id)
     return {
         "goals": goals,
         "labels": label_rows,
-        "scheduling": {"time_zone": preferences["time_zone"] if preferences else None, "windows": windows},
+        "scheduling": scheduling,
     }
 
 
@@ -152,6 +182,8 @@ def personalization_router(authenticated_user) -> APIRouter:
                     )
                     if not result.rowcount:
                         raise HTTPException(status_code=404, detail="Label unavailable.")
+                if changes.scheduling is not None:
+                    write_scheduling(conn, user_id, changes.scheduling)
         except UniqueViolation as error:
             raise HTTPException(status_code=409, detail="Label names must be unique.") from error
 
@@ -206,24 +238,8 @@ def personalization_router(authenticated_user) -> APIRouter:
 
     @router.put("/scheduling")
     def save_scheduling(scheduling: Scheduling, user_id: CurrentUser):
-        try:
-            with get_conn() as conn, conn.cursor() as cursor:
-                cursor.execute(
-                    """
-                    insert into user_scheduling_preferences (user_id, time_zone)
-                    values (%s, %s)
-                    on conflict (user_id) do update set time_zone = excluded.time_zone
-                    """,
-                    (user_id, scheduling.time_zone),
-                )
-                cursor.execute("delete from user_scheduling_windows where user_id = %s", (user_id,))
-                cursor.executemany(
-                    """insert into user_scheduling_windows (user_id, weekday, start_local, end_local)
-                       values (%s, %s, %s::time, %s::time)""",
-                    [(user_id, row.weekday, row.start_local, row.end_local) for row in scheduling.windows],
-                )
-        except UniqueViolation as error:
-            raise HTTPException(status_code=409, detail="Remove duplicate scheduling windows.") from error
+        with get_conn() as conn:
+            write_scheduling(conn, user_id, scheduling)
         return scheduling
 
     return router
