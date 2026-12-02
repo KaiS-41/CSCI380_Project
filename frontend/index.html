@@ -26,12 +26,12 @@
       <div class="page-heading">
         <div><h1>Calendar</h1></div>
         <div class="heading-actions">
-          <label class="calendar-filter" for="calendar-filter">
-            <span>Show calendar</span>
-            <select id="calendar-filter" disabled>
-              <option value="">Loading calendars...</option>
-            </select>
-          </label>
+          <details id="calendar-filter" class="calendar-filter">
+            <summary id="calendar-filter-toggle" class="button">Show calendars</summary>
+            <div id="calendar-filter-options" class="calendar-filter-options" role="group" aria-label="Visible calendars">
+              Loading calendars...
+            </div>
+          </details>
           <button type="button" aria-disabled="true" class="button">Save to Google Calendar</button>
           <a href="ai-chat.html" class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate schedule</a>
         </div>
@@ -65,8 +65,8 @@
               <p id="selected-event-calendar" class="detail-line"></p>
   
               <fieldset id="event-label-picker" class="label-picker" hidden>
-                <legend>Event labels</legend>
-                <div id="event-label-options"></div>
+                <legend>Event label</legend>
+                <select id="event-label-options" aria-label="Event label"></select>
               </fieldset>
               <p id="event-label-status" role="status" hidden></p>
               <div class="row two">
