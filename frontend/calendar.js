@@ -4,6 +4,8 @@ const calendarDays = document.getElementById("calendar-days");
 const calendarStatus = document.getElementById("calendar-status");
 const calendarPeriod = document.getElementById("calendar-period");
 const calendarFilter = document.getElementById("calendar-filter");
+const calendarFilterToggle = document.getElementById("calendar-filter-toggle");
+const calendarFilterOptions = document.getElementById("calendar-filter-options");
 const previousButton = document.getElementById("calendar-previous");
 const nextButton = document.getElementById("calendar-next");
 const viewButtons = document.querySelectorAll("[data-calendar-view]");
@@ -29,7 +31,6 @@ const savingEventLabels = new Set();
 // stores the events and changes based on view init.
 let calendarEvents = [];
 let selectedEvent = null;
-const allCalendarsValue = "__all_calendars__";
 let currentView = "week";
 let selectedDate = new Date();
 selectedDate.setHours(0, 0, 0, 0);
@@ -280,51 +281,29 @@ function makeEventElement(event) {
 
     return item;
 }
-// need way to view each indiivudal scheudle.
-// eventually will make so if ai generates, it will just edit the following or ask to make
-// a new schedule
 function populateCalendarFilter(calendars) {
-    const sortedCalendars = Array.from(calendars).sort(
-        (first, second) => Date.parse(second.imported_at) - Date.parse(first.imported_at),
-    );
-    const options = [];
-    for (const calendar of sortedCalendars) {
-        const option = document.createElement("option");
-        option.value = calendar.source_id;
-        const importedAt = new Date(calendar.imported_at);
-        const formattedImportTime = new Intl.DateTimeFormat(undefined, {
-            dateStyle: "medium",
-            timeStyle: "medium",
-        }).format(importedAt);
-        option.textContent = calendar.imported ? `${calendar.name} — ${formattedImportTime}` : calendar.name;
-        options.push(option);
-    }
-
-    if (sortedCalendars.length > 1) {
-        const allOption = document.createElement("option");
-        allOption.value = allCalendarsValue;
-        allOption.textContent = "All calendars";
-        options.push(allOption);
-    } else if (options.length === 0) {
-        const emptyOption = document.createElement("option");
-        emptyOption.value = "";
-        emptyOption.textContent = "No calendars";
-        calendarFilter.replaceChildren(emptyOption);
-        calendarFilter.disabled = true;
-        return;
-    }
-    calendarFilter.innerHTML = '';
-    options.forEach(option => calendarFilter.appendChild(option));
-    calendarFilter.value = sortedCalendars[0].source_id;
-    calendarFilter.disabled = false;
+    const options = calendars.map((calendar) => {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = calendar.source_id;
+        checkbox.checked = true;
+        const name = document.createElement("span");
+        name.textContent = calendar.name;
+        label.append(checkbox, name);
+        return label;
+    });
+    calendarFilterOptions.replaceChildren(...(options.length ? options : ["No calendars"]));
 }
 
 function renderCalendar() {
     const dates = getVisibleDates();
     const eventsByDate = new Map();
-    const selectedSourceId = calendarFilter.value;
+    const selectedSourceIds = new Set(Array.from(
+        calendarFilterOptions.querySelectorAll("input:checked"), (checkbox) => checkbox.value,
+    ));
     const visibleEvents = calendarEvents.filter((event) =>
-        (selectedSourceId === allCalendarsValue || event.source_id === selectedSourceId)
+        selectedSourceIds.has(event.source_id)
         && !(eventLabelIds.get(event.event_id) ?? []).some((id) => hiddenLabelIds.has(id)),
     );
     const visibleDateKeys = new Set(dates.map(dateKey));
@@ -425,7 +404,18 @@ viewButtons.forEach((button) => {
 
 previousButton.addEventListener("click", () => changePeriod(-1));
 nextButton.addEventListener("click", () => changePeriod(1));
-calendarFilter.addEventListener("change", renderCalendar);
+calendarFilterOptions.addEventListener("change", renderCalendar);
+calendarFilter.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && calendarFilter.open) {
+        calendarFilter.open = false;
+        calendarFilterToggle.focus();
+    }
+});
+document.addEventListener("click", (event) => {
+    if (calendarFilter.open && !calendarFilter.contains(event.target)) {
+        calendarFilter.open = false;
+    }
+});
 
 trashEventButton.addEventListener("click", async () => {
     const event = selectedEvent;
@@ -454,7 +444,7 @@ trashEventButton.addEventListener("click", async () => {
     }
 });
 
-async function loadImportedEvents() {
+async function loadCalendarEvents() {
     try {
         const [eventsResponse, calendarsResponse] = await Promise.all([
             mytimeAuth.apiFetch("/api/events?include_personal=true"),
@@ -477,11 +467,7 @@ async function loadImportedEvents() {
         populateCalendarFilter(calendars);
         renderCalendar();
     } catch (error) {
-        const errorOption = document.createElement("option");
-        errorOption.value = "";
-        errorOption.textContent = "Could not load calendars";
-        calendarFilter.replaceChildren(errorOption);
-        calendarFilter.disabled = true;
+        calendarFilterOptions.textContent = "Could not load calendars";
         calendarStatus.textContent = error instanceof Error
             ? `Could not load events: ${error.message}`
             : "Could not load events from the server.";
@@ -489,5 +475,5 @@ async function loadImportedEvents() {
 }
 
 renderCalendar();
-loadImportedEvents();
+loadCalendarEvents();
 loadCalendarLabels();
