@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from .db import get_conn
 from .importer import fetch_ics, normalize_url, parse_events
+from .personalization import personalization_router
 
 app = FastAPI()
 
@@ -94,6 +95,10 @@ class ImportRequest(BaseModel):
 
 class TrashSelection(BaseModel):
     event_ids: list[UUID]
+
+
+class EventLabelSelection(BaseModel):
+    label_ids: set[UUID]
 
 
 @app.get("/api/health")
@@ -224,6 +229,67 @@ def list_events(user_id: UUID = Depends(authenticated_user)):
     ]
 
 
+@app.get("/api/calendar-labels")
+def calendar_labels(user_id: UUID = Depends(authenticated_user)):
+    with get_conn() as conn:
+        conn.execute("set transaction isolation level repeatable read read only")
+        labels = conn.execute(
+            """select label_id, name, notes, is_hidden from calendar_labels
+               where user_id = %s order by lower(name), label_id""",
+            (user_id,),
+        ).fetchall()
+        assignments = conn.execute(
+            """select assignment.event_id, array_agg(assignment.label_id order by assignment.label_id)
+               from imported_event_labels assignment
+               join imported_events event on event.event_id = assignment.event_id
+               where assignment.user_id = %s and event.trashed_at is null
+               group by assignment.event_id""",
+            (user_id,),
+        ).fetchall()
+    return {
+        "labels": [
+            {"label_id": label_id, "name": name, "notes": notes, "is_hidden": hidden}
+            for label_id, name, notes, hidden in labels
+        ],
+        "assignments": {str(event_id): label_ids for event_id, label_ids in assignments},
+    }
+
+
+@app.put("/api/events/{event_id}/labels", status_code=204)
+def save_event_labels(
+    event_id: UUID, selection: EventLabelSelection, user_id: UUID = Depends(authenticated_user)
+):
+    with get_conn() as conn, conn.cursor() as cursor:
+        event = cursor.execute(
+            """select event.source_id from imported_events event
+               join imported_calendar_sources source on source.calendar_id = event.source_id
+               where event.event_id = %s and source.user_id = %s and event.trashed_at is null
+               for update of event""",
+            (event_id, user_id),
+        ).fetchone()
+        if event is None:
+            raise HTTPException(status_code=404, detail="Event unavailable.")
+        label_ids = sorted(selection.label_ids)
+        owned_labels = cursor.execute(
+            """select label_id from calendar_labels
+               where user_id = %s and label_id = any(%s::uuid[])
+               order by label_id for key share""",
+            (user_id, label_ids),
+        ).fetchall()
+        if len(owned_labels) != len(label_ids):
+            raise HTTPException(status_code=404, detail="One or more labels are unavailable.")
+        cursor.execute(
+            "delete from imported_event_labels where event_id = %s and user_id = %s",
+            (event_id, user_id),
+        )
+        if label_ids:
+            cursor.executemany(
+                """insert into imported_event_labels (event_id, source_id, user_id, label_id)
+                   values (%s, %s, %s, %s)""",
+                [(event_id, event[0], user_id, label_id) for label_id in label_ids],
+            )
+
+
 @app.post("/api/events/{event_id}/trash")
 def trash_event(event_id: UUID, user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
@@ -338,6 +404,8 @@ def empty_trash(user_id: UUID = Depends(authenticated_user)):
         )
         return {"deleted": result.rowcount}
 
+
+app.include_router(personalization_router(authenticated_user))
 
 # Must come last so it doesn't shadow the /api routes
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")

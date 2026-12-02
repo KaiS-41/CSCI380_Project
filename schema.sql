@@ -167,3 +167,32 @@ alter table user_scheduling_preferences enable row level security;
 alter table user_scheduling_windows enable row level security;
 alter table calendar_labels enable row level security;
 alter table calendar_event_labels enable row level security;
+
+alter table user_goals
+  add column if not exists hours double precision check (hours >= 0 and hours < 'Infinity'::double precision),
+  add column if not exists priority text check (priority in ('low', 'medium', 'high'));
+
+-- Imported events retain their own label assignments across trash and restore.
+create unique index if not exists imported_events_id_source_idx
+  on imported_events (event_id, source_id);
+create unique index if not exists imported_calendar_sources_id_owner_idx
+  on imported_calendar_sources (calendar_id, user_id);
+
+create table if not exists imported_event_labels (
+  event_id uuid not null,
+  source_id uuid not null,
+  user_id uuid not null,
+  label_id uuid not null,
+  primary key (event_id, label_id),
+  foreign key (event_id, source_id)
+    references imported_events(event_id, source_id) on delete cascade,
+  foreign key (source_id, user_id)
+    references imported_calendar_sources(calendar_id, user_id) on delete cascade,
+  foreign key (user_id, label_id)
+    references calendar_labels(user_id, label_id) on delete cascade
+);
+
+create index if not exists imported_event_labels_owner_label_idx
+  on imported_event_labels (user_id, label_id);
+
+alter table imported_event_labels enable row level security;
