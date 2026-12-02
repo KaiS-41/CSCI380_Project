@@ -1,6 +1,8 @@
 "use strict";
 
 const conversation = document.getElementById("conversation");
+const greeting = conversation.firstElementChild;
+const clearButton = document.getElementById("clear-chat");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("chat-input");
 const send = document.getElementById("chat-send");
@@ -31,6 +33,12 @@ function appendMessage({ role, content }) {
     message.append(author, body);
     conversation.append(message);
     conversation.scrollTop = conversation.scrollHeight;
+}
+
+function clearConversation() {
+    messages = [];
+    input.value = "";
+    conversation.replaceChildren(greeting);
 }
 
 function recordCalendarAction(content) {
@@ -86,7 +94,7 @@ function renderPreview() {
 }
 
 function refreshControls() {
-    send.disabled = busy || !storageKey;
+    clearButton.disabled = send.disabled = busy || !storageKey;
     input.readOnly = busy;
     applyButton.disabled = undoButton.disabled = busy || draft.changes.length === 0;
 }
@@ -146,13 +154,15 @@ form.addEventListener("submit", async (event) => {
     }
 });
 
-for (const button of form.querySelectorAll("[data-prompt]")) {
-    button.addEventListener("click", () => {
-        if (busy) return;
-        if (!input.value) input.value = button.dataset.prompt;
-        input.focus();
-    });
-}
+clearButton.addEventListener("click", () => {
+    if (busy || !storageKey) return;
+    clearConversation();
+    saveSession();
+    statusText.textContent = draft.changes.length
+        ? "Chat cleared. Click Apply to save your draft or Undo to discard it."
+        : "Chat cleared.";
+    input.focus();
+});
 
 applyButton.addEventListener("click", async () => {
     if (busy || !draft.changes.length) return;
@@ -165,10 +175,10 @@ applyButton.addEventListener("click", async () => {
             ...event, status: null, previous_start: null,
         }));
         draft = { changes: [] };
-        recordCalendarAction(`You applied ${applied} ${applied === 1 ? "change" : "changes"} to your calendar.`);
+        clearConversation();
         saveSession();
         renderPreview();
-        statusText.textContent = "";
+        statusText.textContent = `Saved ${applied} ${applied === 1 ? "change" : "changes"}.`;
     } catch (error) {
         statusText.textContent = error.message;
     } finally {
