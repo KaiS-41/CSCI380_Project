@@ -160,7 +160,7 @@ input[type=checkbox] { flex: 0 0 auto; margin: 0; width: 15px; height: 15px; ver
 .calendar-day h2 b { display: grid; place-items: center; width: 27px; height: 27px; font-size: 15px; color: var(--ink); }
 .calendar-day.other-month { background: #fbfbfe; }
 .calendar-day-events { display: grid; align-content: start; gap: 5px; min-height: 76px; padding: 6px; }
-.calendar-event { display: grid; gap: 3px; min-width: 0; padding: 7px; border: 1px solid #cfc7f6; background: #efedff; color: #483898; border-radius: 7px; font-size: 12px; line-height: 1.25; }
+.calendar-event { display: grid; gap: 3px; min-width: 0; padding: 7px; border: 1px solid #cfc7f6; border-inline-start: 4px solid var(--event-label-color, var(--brand)); background: color-mix(in srgb, var(--event-label-color, var(--brand)) 12%, white); color: var(--ink); border-radius: 7px; font-size: 12px; line-height: 1.25; }
 .calendar-event { cursor: pointer; }
 .calendar-event.selected { outline: 2px solid var(--brand); outline-offset: -2px; }
 .calendar-event:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -223,6 +223,7 @@ input[type=checkbox] { flex: 0 0 auto; margin: 0; width: 15px; height: 15px; ver
 .label-item { display: flex; align-items: center; justify-content: space-between; }
 .label-item + .label-item { border-top: 1px solid var(--line); }
 .label-item .check { border: 0; padding-inline: 0; min-height: 34px; }
+.label-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); flex: 0 0 auto; }
 .check-in { display: flex; align-items: center; gap: 8px; border: 1px dashed #cfc6f1; border-radius: 11px; background: #f5f1ff; color: var(--brand-dark); font-size: 13px; font-weight: 650; padding: 12px; }
 .progress-strip { grid-column: 1 / -1; display: flex; align-items: center; gap: 15px; padding: 11px 15px; }
 .progress-text { display: grid; gap: 1px; }
@@ -268,6 +269,7 @@ progress::-moz-progress-bar { background: #7763d4; border-radius: 8px; }
 }
 .label-editor { min-width: 0; }
 .label-editor input[name="name"] { min-width: 0; }
+.label-editor input[name="color"] { flex: 0 0 12ch; min-width: 0; font-family: monospace; }
 .settings-status { min-height: 1.4em; color: var(--muted); font-size: 13px; }
 .settings-status.error { color: #a13d55; }
 .imported-calendars { display: grid; gap: 8px; }

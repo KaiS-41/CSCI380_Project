@@ -27,7 +27,10 @@ class Goal(BaseModel):
 class Label(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
     notes: str | None = None
-    is_hidden: bool = False
+    color: Annotated[str, StringConstraints(
+        strip_whitespace=True, to_upper=True,
+        pattern=r"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+    )] = "#5145BD"
 
 
 class SettingsGoal(BaseModel):
@@ -127,7 +130,7 @@ def read_personalization(user_id: UUID) -> dict:
             (user_id,),
         ).fetchall()
         label_rows = cursor.execute(
-            """select label_id, name, notes, is_hidden
+            """select label_id, name, notes, color
                from calendar_labels where user_id = %s order by lower(name), label_id""",
             (user_id,),
         ).fetchall()
@@ -173,12 +176,12 @@ def personalization_router(authenticated_user) -> APIRouter:
                         raise HTTPException(status_code=404, detail="Goal unavailable.")
                 for label in changes.labels:
                     result = conn.execute(
-                        """insert into calendar_labels (label_id, user_id, name, notes, is_hidden)
+                        """insert into calendar_labels (label_id, user_id, name, notes, color)
                            values (%s, %s, %s, %s, %s)
                            on conflict (label_id) do update set
-                             name = excluded.name, is_hidden = excluded.is_hidden
+                             name = excluded.name, color = excluded.color
                            where calendar_labels.user_id = excluded.user_id""",
-                        (label.label_id, user_id, label.name, label.notes, label.is_hidden),
+                        (label.label_id, user_id, label.name, label.notes, label.color),
                     )
                     if not result.rowcount:
                         raise HTTPException(status_code=404, detail="Label unavailable.")
@@ -213,14 +216,14 @@ def personalization_router(authenticated_user) -> APIRouter:
             with get_conn() as conn, conn.cursor(row_factory=dict_row) as cursor:
                 saved = cursor.execute(
                     """
-                    insert into calendar_labels (label_id, user_id, name, notes, is_hidden)
+                    insert into calendar_labels (label_id, user_id, name, notes, color)
                     values (%s, %s, %s, %s, %s)
                     on conflict (label_id) do update
-                    set name = excluded.name, notes = excluded.notes, is_hidden = excluded.is_hidden
+                    set name = excluded.name, notes = excluded.notes, color = excluded.color
                     where calendar_labels.user_id = excluded.user_id
-                    returning label_id, name, notes, is_hidden
+                    returning label_id, name, notes, color
                     """,
-                    (label_id, user_id, label.name, label.notes, label.is_hidden),
+                    (label_id, user_id, label.name, label.notes, label.color),
                 ).fetchone()
                 if saved is None:
                     raise HTTPException(status_code=404, detail="Label unavailable.")

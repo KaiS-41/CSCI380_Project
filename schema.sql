@@ -200,3 +200,27 @@ alter table imported_event_labels enable row level security;
 -- Each account gets one default MyTime calendar on its first calendar load or Apply.
 create unique index if not exists calendars_mytime_owner_idx
   on calendars (user_id) where kind = 'personal' and name = 'MyTime';
+
+begin;
+
+alter table calendar_labels
+  add column if not exists color text not null default '#5145BD'
+  check (color ~ '^#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$');
+
+-- Retain the lowest label ID for events with multiple legacy assignments.
+lock table calendar_event_labels, imported_event_labels in share row exclusive mode;
+
+delete from calendar_event_labels assignment using calendar_event_labels earlier
+where assignment.user_id = earlier.user_id and assignment.event_id = earlier.event_id
+  and assignment.label_id > earlier.label_id;
+
+delete from imported_event_labels assignment using imported_event_labels earlier
+where assignment.event_id = earlier.event_id and assignment.label_id > earlier.label_id;
+
+create unique index if not exists calendar_event_labels_single_idx
+  on calendar_event_labels (user_id, event_id);
+
+create unique index if not exists imported_event_labels_single_idx
+  on imported_event_labels (event_id);
+
+commit;
