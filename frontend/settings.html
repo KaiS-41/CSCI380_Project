@@ -84,11 +84,11 @@
                                 </div>
                             </template>
                             <h3>AI can schedule events between</h3>
-                            <div class="row times">
-                                <button type="button" aria-disabled="true" class="button ">Start time ⌄</button>
-                                <span>to</span>
-                                <button type="button" aria-disabled="true" class="button ">End time ⌄</button>
+                            <div class="row two times">
+                                <label>Start <input id="scheduling-start" type="time" step="any" disabled></label>
+                                <label>End <input id="scheduling-end" type="time" step="any" disabled></label>
                             </div>
+                            <p id="scheduling-time-zone" class="settings-status"></p>
                         </div>
                     </section>
                     <section class="panel box settings-card">

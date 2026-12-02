@@ -263,9 +263,7 @@ progress::-moz-progress-bar { background: #7763d4; border-radius: 8px; }
 .goal-row > :first-child { flex: 1; min-width: 0; }
 .goal-row > input[type=number] { width: 57px; }
 .goal-row .button { padding-inline: 8px; }
-.times { align-items: center; }
-.times .button { flex: 1; }
-.times span { color: var(--muted); font-size: 13px; }
+.times label { display: grid; gap: 4px; }
 .save-settings { display: flex; justify-content: flex-end; margin-top: 15px; }
 .save-settings .button { min-width: 110px; }
 .count { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 500; }

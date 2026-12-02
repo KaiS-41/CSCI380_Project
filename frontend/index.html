@@ -33,11 +33,11 @@
             </select>
           </label>
           <button type="button" aria-disabled="true" class="button">Save to Google Calendar</button>
-          <button type="button" aria-disabled="true" class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate schedule</button>
+          <a href="ai-chat.html" class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate schedule</a>
         </div>
       </div>
       <div class="calendar-layout">
-        <section class="panel calendar-panel" aria-label="Imported calendar events">
+        <section class="panel calendar-panel" aria-label="Calendar events">
           <div class="calendar-tools">
             <div class="segmented" aria-label="Calendar view">
               <button type="button" class="button" data-calendar-view="day" aria-pressed="false">Day</button>
@@ -50,7 +50,7 @@
               <button type="button" class="button arrow" id="calendar-next" aria-label="Next week">&gt;</button>
             </div>
           </div>
-          <p id="calendar-status" class="calendar-status" role="status" aria-live="polite">Loading imported events...</p>
+          <p id="calendar-status" class="calendar-status" role="status" aria-live="polite">Loading events...</p>
           <div id="calendar-days" class="calendar-scroll" role="region" aria-label="Calendar days" tabindex="0"></div>
         </section>
         <aside class="calendar-sidebar">

@@ -8,8 +8,10 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
+from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
 from .importer import fetch_ics, normalize_url, parse_events
 from .personalization import personalization_router
@@ -177,56 +179,54 @@ def import_calendar(req: ImportRequest, user_id: UUID = Depends(authenticated_us
 
 
 @app.get("/api/calendars")
-def list_calendars(user_id: UUID = Depends(authenticated_user)):
+def list_calendars(include_personal: bool = False, user_id: UUID = Depends(authenticated_user)):
     with get_conn() as conn:
+        if include_personal:
+            ensure_mytime_calendar(conn, user_id)
         rows = conn.execute(
             """
-            select calendar_id, name, created_at
-            from imported_calendar_sources
-            where user_id = %s
+            select calendar_id, name, created_at, true as imported
+            from imported_calendar_sources where user_id = %s
+            union all
+            select calendar_id, name, created_at, false
+            from calendars where user_id = %s and %s
             order by created_at desc
             """,
-            (user_id,),
+            (user_id, user_id, include_personal),
         ).fetchall()
     return [
         {
             "source_id": str(row[0]),
             "name": row[1],
             "imported_at": row[2].isoformat(),
+            "imported": row[3],
         }
         for row in rows
     ]
 
 
 @app.get("/api/events")
-def list_events(user_id: UUID = Depends(authenticated_user)):
-    with get_conn() as conn:
-        rows = conn.execute(
-            """
-            select s.calendar_id, e.title, e.start_utc, e.end_utc, e.all_day,
-                   e.location, s.name, s.created_at, e.event_id
-            from imported_events e
-            join imported_calendar_sources s on s.calendar_id = e.source_id
-            where e.trashed_at is null and s.user_id = %s
-            order by e.start_utc, s.created_at desc
-            limit 500
+def list_events(include_personal: bool = False, user_id: UUID = Depends(authenticated_user)):
+    with get_conn() as conn, conn.cursor(row_factory=dict_row) as cursor:
+        # Keep the existing imported feed size while also returning saved app events.
+        return cursor.execute(
+            f"""
+            with schedule as ({EVENTS_SQL}),
+                 imported_feed as (
+                     select * from schedule where trashed_at is null and imported
+                     order by start, imported_at desc limit 500
+                 ),
+                 visible as (
+                     select * from imported_feed
+                     union all
+                     select * from schedule where trashed_at is null and not imported and %s
+                 )
+            select source_id, event_id, title, start, "end", all_day, location,
+                   calendar, imported_at, imported
+            from visible order by start, imported_at desc
             """,
-            (user_id,),
+            (user_id, user_id, include_personal),
         ).fetchall()
-    return [
-        {
-            "source_id": str(r[0]),
-            "title": r[1],
-            "start": r[2].isoformat(),
-            "end": r[3].isoformat(),
-            "all_day": r[4],
-            "location": r[5],
-            "calendar": r[6],
-            "imported_at": r[7].isoformat(),
-            "event_id": str(r[8]),
-        }
-        for r in rows
-    ]
 
 
 @app.get("/api/calendar-labels")
@@ -243,8 +243,14 @@ def calendar_labels(user_id: UUID = Depends(authenticated_user)):
                from imported_event_labels assignment
                join imported_events event on event.event_id = assignment.event_id
                where assignment.user_id = %s and event.trashed_at is null
+               group by assignment.event_id
+               union all
+               select assignment.event_id, array_agg(assignment.label_id order by assignment.label_id)
+               from calendar_event_labels assignment
+               join calendar_events event using (user_id, event_id)
+               where assignment.user_id = %s and event.trashed_at is null
                group by assignment.event_id""",
-            (user_id,),
+            (user_id, user_id),
         ).fetchall()
     return {
         "labels": [
@@ -267,7 +273,11 @@ def save_event_labels(
                for update of event""",
             (event_id, user_id),
         ).fetchone()
-        if event is None:
+        if event is None and cursor.execute(
+            """select event_id from calendar_events
+               where event_id = %s and user_id = %s and trashed_at is null for update""",
+            (event_id, user_id),
+        ).fetchone() is None:
             raise HTTPException(status_code=404, detail="Event unavailable.")
         label_ids = sorted(selection.label_ids)
         owned_labels = cursor.execute(
@@ -278,11 +288,20 @@ def save_event_labels(
         ).fetchall()
         if len(owned_labels) != len(label_ids):
             raise HTTPException(status_code=404, detail="One or more labels are unavailable.")
-        cursor.execute(
-            "delete from imported_event_labels where event_id = %s and user_id = %s",
-            (event_id, user_id),
-        )
-        if label_ids:
+        if event is None:
+            cursor.execute(
+                "delete from calendar_event_labels where event_id = %s and user_id = %s",
+                (event_id, user_id),
+            )
+            cursor.executemany(
+                "insert into calendar_event_labels (event_id, user_id, label_id) values (%s, %s, %s)",
+                [(event_id, user_id, label_id) for label_id in label_ids],
+            )
+        else:
+            cursor.execute(
+                "delete from imported_event_labels where event_id = %s and user_id = %s",
+                (event_id, user_id),
+            )
             cursor.executemany(
                 """insert into imported_event_labels (event_id, source_id, user_id, label_id)
                    values (%s, %s, %s, %s)""",
@@ -306,7 +325,13 @@ def trash_event(event_id: UUID, user_id: UUID = Depends(authenticated_user)):
             (event_id, user_id),
         )
         if not result.rowcount:
-            raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
+            result = conn.execute(
+                """update calendar_events set trashed_at = now()
+                   where event_id = %s and user_id = %s and trashed_at is null""",
+                (event_id, user_id),
+            )
+            if not result.rowcount:
+                raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
     return {"trashed": True}
 
 
@@ -324,16 +349,19 @@ def list_trash(user_id: UUID = Depends(authenticated_user)):
             """,
             (user_id,),
         )
-        rows = conn.execute(
-            """
-            select e.event_id, e.title, s.name, e.trashed_at,
-                   e.trashed_at + interval '336 hours'
-            from imported_events e
-            join imported_calendar_sources s on s.calendar_id = e.source_id
-            where e.trashed_at > now() - interval '336 hours' and s.user_id = %s
-            order by e.trashed_at desc, e.event_id
-            """,
+        conn.execute(
+            """delete from calendar_events
+               where user_id = %s and trashed_at <= now() - interval '336 hours'""",
             (user_id,),
+        )
+        rows = conn.execute(
+            f"""
+            select event_id, title, calendar, trashed_at, trashed_at + interval '336 hours'
+            from ({EVENTS_SQL}) schedule
+            where trashed_at > now() - interval '336 hours'
+            order by trashed_at desc, event_id
+            """,
+            (user_id, user_id),
         ).fetchall()
     return [
         {
@@ -366,7 +394,13 @@ def restore_events(
             """,
             (selection.event_ids, user_id),
         )
-        return {"restored": result.rowcount}
+        personal = conn.execute(
+            """update calendar_events set trashed_at = null
+                   where event_id = any(%s::uuid[]) and user_id = %s
+                     and trashed_at > now() - interval '336 hours'""",
+            (selection.event_ids, user_id),
+        )
+        return {"restored": result.rowcount + personal.rowcount}
 
 
 @app.post("/api/trash/delete")
@@ -386,7 +420,12 @@ def delete_trashed_events(
             """,
             (selection.event_ids, user_id),
         )
-        return {"deleted": result.rowcount}
+        personal = conn.execute(
+            """delete from calendar_events
+                   where event_id = any(%s::uuid[]) and user_id = %s and trashed_at is not null""",
+            (selection.event_ids, user_id),
+        )
+        return {"deleted": result.rowcount + personal.rowcount}
 
 
 @app.delete("/api/trash")
@@ -402,10 +441,15 @@ def empty_trash(user_id: UUID = Depends(authenticated_user)):
             """,
             (user_id,),
         )
-        return {"deleted": result.rowcount}
+        personal = conn.execute(
+            """delete from calendar_events where user_id = %s and trashed_at is not null""",
+            (user_id,),
+        )
+        return {"deleted": result.rowcount + personal.rowcount}
 
 
 app.include_router(personalization_router(authenticated_user))
+app.include_router(ai_calendar_router(authenticated_user))
 
 # Must come last so it doesn't shadow the /api routes
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
