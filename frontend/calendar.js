@@ -16,6 +16,15 @@ const selectedEventCalendar = document.getElementById("selected-event-calendar")
 
 const trashEventButton = document.getElementById("trash-event");
 const trashEventStatus = document.getElementById("trash-event-status");
+const calendarLabelList = document.getElementById("calendar-label-list");
+const calendarLabelStatus = document.getElementById("calendar-label-status");
+const eventLabelPicker = document.getElementById("event-label-picker");
+const eventLabelOptions = document.getElementById("event-label-options");
+const eventLabelStatus = document.getElementById("event-label-status");
+let calendarLabels = [];
+let eventLabelIds = new Map();
+const hiddenLabelIds = new Set();
+const savingEventLabels = new Set();
 
 // stores the events and changes based on view init.
 let importedEvents = [];
@@ -146,6 +155,85 @@ function renderSelectedEvent() {
     selectedEventCalendar.textContent = selectedEvent.calendar || "Imported calendar";
     selectedEventLocation.textContent = selectedEvent.location || "";
     selectedEventLocation.hidden = !selectedEvent.location;
+    renderEventLabels(selectedEvent);
+}
+
+function labelCheckbox(label, checked) {
+    const row = document.createElement("label");
+    row.className = "check";
+    if (label.notes) row.title = label.notes;
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = label.label_id;
+    checkbox.checked = checked;
+    row.append(checkbox, label.name);
+    return row;
+}
+
+function renderEventLabels(event) {
+    eventLabelPicker.hidden = calendarLabels.length === 0;
+    eventLabelPicker.disabled = savingEventLabels.has(event.event_id);
+    const assigned = eventLabelIds.get(event.event_id) ?? [];
+    eventLabelOptions.replaceChildren(...calendarLabels.map((label) =>
+        labelCheckbox(label, assigned.includes(label.label_id)),
+    ));
+}
+
+eventLabelOptions.addEventListener("change", async () => {
+    const event = selectedEvent;
+    if (!event || savingEventLabels.has(event.event_id)) return;
+    const labelIds = Array.from(eventLabelOptions.querySelectorAll("input:checked"), (input) => input.value);
+    savingEventLabels.add(event.event_id);
+    eventLabelPicker.disabled = true;
+    eventLabelStatus.hidden = true;
+    try {
+        const response = await mytimeAuth.apiFetch(`/api/events/${event.event_id}/labels`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ label_ids: labelIds }),
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail || "Could not save event labels.");
+        }
+        eventLabelIds.set(event.event_id, labelIds);
+    } catch (error) {
+        if (selectedEvent === event) {
+            eventLabelStatus.textContent = error.message;
+            eventLabelStatus.hidden = false;
+        }
+    } finally {
+        savingEventLabels.delete(event.event_id);
+        renderCalendar();
+    }
+});
+
+async function loadCalendarLabels() {
+    try {
+        const response = await mytimeAuth.apiFetch("/api/calendar-labels");
+        if (!response.ok) throw new Error("Could not load labels.");
+        const { labels, assignments } = await response.json();
+        calendarLabels = labels;
+        eventLabelIds = new Map(Object.entries(assignments));
+        for (const label of labels) {
+            if (label.is_hidden) hiddenLabelIds.add(label.label_id);
+            const row = document.createElement("div");
+            row.className = "label-item";
+            const control = labelCheckbox(label, !label.is_hidden);
+            control.addEventListener("change", (event) => {
+                if (event.target.checked) hiddenLabelIds.delete(label.label_id);
+                else hiddenLabelIds.add(label.label_id);
+                renderCalendar();
+            });
+            row.append(control);
+            calendarLabelList.append(row);
+        }
+        calendarLabelStatus.hidden = labels.length > 0;
+        calendarLabelStatus.textContent = "Create labels in Settings.";
+        renderCalendar();
+    } catch (error) {
+        calendarLabelStatus.textContent = error.message;
+    }
 }
 
 function makeEventElement(event) {
@@ -155,12 +243,14 @@ function makeEventElement(event) {
     item.setAttribute("role", "button");
     item.setAttribute("aria-pressed", String(selectedEvent === event));
     item.addEventListener("click", () => {
+        eventLabelStatus.hidden = true;
         selectedEvent = event;
         renderCalendar();
     });
     item.addEventListener("keydown", (keyboardEvent) => {
         if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") {
             keyboardEvent.preventDefault();
+            eventLabelStatus.hidden = true;
             selectedEvent = event;
             renderCalendar();
         }
@@ -231,9 +321,10 @@ function renderCalendar() {
     const dates = getVisibleDates();
     const eventsByDate = new Map();
     const selectedSourceId = calendarFilter.value;
-    const visibleEvents = selectedSourceId === allCalendarsValue
-        ? importedEvents
-        : importedEvents.filter((event) => event.source_id === selectedSourceId);
+    const visibleEvents = importedEvents.filter((event) =>
+        (selectedSourceId === allCalendarsValue || event.source_id === selectedSourceId)
+        && !(eventLabelIds.get(event.event_id) ?? []).some((id) => hiddenLabelIds.has(id)),
+    );
     const visibleDateKeys = new Set(dates.map(dateKey));
     if (selectedEvent && (
         !visibleEvents.includes(selectedEvent)
@@ -397,3 +488,4 @@ async function loadImportedEvents() {
 
 renderCalendar();
 loadImportedEvents();
+loadCalendarLabels();
