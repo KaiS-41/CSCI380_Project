@@ -107,3 +107,63 @@ where access.status = 'accepted'
   and event.priority_score is not null;
 
 revoke all on witness_task_progress from public, anon, authenticated;
+
+-- Goals and scheduling preferences are private inputs for the AI planner.
+create table if not exists user_goals (
+  goal_id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (btrim(title) <> ''),
+  notes text,
+  target_date date,
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists user_goals_owner_idx on user_goals (user_id);
+
+create table if not exists user_scheduling_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  time_zone text not null check (btrim(time_zone) <> '')
+);
+
+-- ISO weekdays run from Monday (1) to Sunday (7).
+-- Split a window that crosses midnight into one row per day.
+create table if not exists user_scheduling_windows (
+  user_id uuid not null references user_scheduling_preferences(user_id) on delete cascade,
+  weekday smallint not null check (weekday between 1 and 7),
+  start_local time not null,
+  end_local time not null check (end_local > start_local),
+  primary key (user_id, weekday, start_local, end_local)
+);
+
+create table if not exists calendar_labels (
+  label_id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 64),
+  notes text,
+  is_hidden boolean not null default false,
+  unique (user_id, label_id)
+);
+
+create unique index if not exists calendar_labels_owner_name_idx
+  on calendar_labels (user_id, lower(name));
+
+create table if not exists calendar_event_labels (
+  user_id uuid not null,
+  event_id uuid not null,
+  label_id uuid not null,
+  primary key (user_id, event_id, label_id),
+  foreign key (user_id, event_id)
+    references calendar_events(user_id, event_id) on delete cascade,
+  foreign key (user_id, label_id)
+    references calendar_labels(user_id, label_id) on delete cascade
+);
+
+create index if not exists calendar_event_labels_owner_label_idx
+  on calendar_event_labels (user_id, label_id);
+
+alter table user_goals enable row level security;
+alter table user_scheduling_preferences enable row level security;
+alter table user_scheduling_windows enable row level security;
+alter table calendar_labels enable row level security;
+alter table calendar_event_labels enable row level security;
