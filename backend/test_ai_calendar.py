@@ -61,11 +61,15 @@ class CalendarDraftTests(unittest.TestCase):
         ])
         goal = {"title": "Practice piano", "hours": 2, "priority": "high",
                 "notes": "Practice scales first.", "target_date": None}
+        scheduling = {"time_zone": "America/New_York", "windows": [
+            {"weekday": 3, "start_local": "09:00:00", "end_local": "17:00:00"},
+        ]}
         add_event = {"type": "function_call", "name": "add_event", "call_id": "call_1",
                      "arguments": json.dumps({"title": "Practice piano", "start": "2026-12-02T09:00:00Z",
                                               "end": "2026-12-02T11:00:00Z"})}
         reply = {"type": "message", "content": [{"type": "output_text", "text": "I made a preview."}]}
         with (patch("backend.ai_calendar.active_goals", return_value=[goal]) as goals,
+              patch("backend.ai_calendar.saved_scheduling", return_value=scheduling) as preferences,
               patch("backend.ai_calendar.schedule_rows", return_value=[]),
               patch("backend.ai_calendar.httpx.Client.post") as post):
             response = post.return_value
@@ -73,8 +77,11 @@ class CalendarDraftTests(unittest.TestCase):
             result = run_chat(chat, user_id, ZoneInfo("UTC"), "test-key")
 
         goals.assert_called_once_with(user_id)
+        preferences.assert_called_once_with(user_id)
         inputs = post.call_args_list[-1].kwargs["json"]["input"]
-        self.assertIn(goal, json.loads(inputs[0]["content"])["saved_goals"])
+        context = json.loads(inputs[0]["content"])
+        self.assertIn(goal, context["saved_goals"])
+        self.assertEqual(context["scheduling"], scheduling)
         self.assertEqual(inputs[1:4], [message.model_dump() for message in chat.messages])
         self.assertEqual(result["preview"][0]["status"], "added")
         self.assertIn("click Apply", result["reply"])

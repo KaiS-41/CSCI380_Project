@@ -120,6 +120,13 @@ const addLabelButton = document.getElementById("add-label");
 const addGoalButton = document.getElementById("add-goal");
 const saveButton = document.getElementById("save-settings-button");
 const saveStatus = document.getElementById("save-settings-status");
+const schedulingStart = document.getElementById("scheduling-start");
+const schedulingEnd = document.getElementById("scheduling-end");
+const schedulingTimeZone = document.getElementById("scheduling-time-zone");
+const weekdays = [1, 2, 3, 4, 5, 6, 7];
+let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let savedStart = "";
+let savedEnd = "";
 const savedGoals = new Map();
 const savedLabels = new Map();
 const removedGoals = new Set();
@@ -193,16 +200,55 @@ function changedRows(list, readRow, savedRows, idField) {
     );
 }
 
+function renderScheduling({time_zone, windows}) {
+    timeZone = time_zone ?? timeZone;
+    const first = windows[0];
+    const daily = windows.length === weekdays.length && weekdays.every((weekday, index) =>
+        windows[index].weekday === weekday && windows[index].start_local === first.start_local
+            && windows[index].end_local === first.end_local,
+    );
+    schedulingStart.value = daily ? first.start_local : "";
+    schedulingEnd.value = daily ? first.end_local : "";
+    if (!schedulingStart.value || !schedulingEnd.value) {
+        schedulingStart.value = schedulingEnd.value = "";
+    }
+    savedStart = schedulingStart.value;
+    savedEnd = schedulingEnd.value;
+    schedulingTimeZone.textContent = windows.length && !savedStart
+        ? `Custom hours are saved in ${timeZone}. Enter both times to replace them with a daily range.`
+        : `Daily hours in ${timeZone}. Leave both blank for no time restriction.`;
+}
+
+function changedScheduling() {
+    const start_local = schedulingStart.value;
+    const end_local = schedulingEnd.value;
+    if (schedulingStart.validity.badInput || schedulingEnd.validity.badInput) {
+        throw new Error("Enter valid start and end times.");
+    }
+    if (start_local === savedStart && end_local === savedEnd) return undefined;
+    if (!start_local && !end_local) {
+        return { time_zone: timeZone, windows: [] };
+    }
+    if (!start_local || !end_local || !schedulingStart.checkValidity() || !schedulingEnd.checkValidity()) {
+        throw new Error("Enter both a start and end time.");
+    }
+    if (schedulingEnd.valueAsNumber <= schedulingStart.valueAsNumber) {
+        throw new Error("End time must be after start time on the same day.");
+    }
+    return { time_zone: timeZone, windows: weekdays.map((weekday) => ({ weekday, start_local, end_local })) };
+}
+
 addLabelButton.addEventListener("click", () => appendLabel());
 addGoalButton.addEventListener("click", () => appendGoal());
 
 saveButton.addEventListener("click", async () => {
-    const controls = [saveButton, addLabelButton, addGoalButton,
+    const controls = [saveButton, addLabelButton, addGoalButton, schedulingStart, schedulingEnd,
         ...goalList.querySelectorAll("input, select, button"),
         ...labelList.querySelectorAll("input, button")];
     try {
         const goals = changedRows(goalList, readGoal, savedGoals, "goal_id");
         const labels = changedRows(labelList, readLabel, savedLabels, "label_id");
+        const scheduling = changedScheduling();
         controls.forEach((control) => { control.disabled = true; });
         saveStatus.textContent = "Saving...";
         await requestJson("/api/personalization", {
@@ -213,6 +259,7 @@ saveButton.addEventListener("click", async () => {
                 labels,
                 removed_goals: [...removedGoals],
                 removed_labels: [...removedLabels],
+                scheduling,
             }),
         });
         removedGoals.forEach((id) => savedGoals.delete(id));
@@ -221,6 +268,7 @@ saveButton.addEventListener("click", async () => {
         removedLabels.clear();
         goals.forEach((goal) => savedGoals.set(goal.goal_id, goal));
         labels.forEach((label) => savedLabels.set(label.label_id, label));
+        if (scheduling) renderScheduling(scheduling);
         saveStatus.textContent = "Saved.";
     } catch (error) {
         saveStatus.textContent = error.message;
@@ -229,9 +277,10 @@ saveButton.addEventListener("click", async () => {
     }
 });
 
-async function loadGoalsAndLabels() {
+async function loadSettings() {
     try {
-        const { goals, labels } = await requestJson("/api/personalization");
+        const { goals, labels, scheduling } = await requestJson("/api/personalization");
+        renderScheduling(scheduling);
         for (const { goal_id, title, hours, priority } of goals) {
             const goal = { goal_id, title, hours, priority };
             savedGoals.set(goal_id, goal);
@@ -248,10 +297,11 @@ async function loadGoalsAndLabels() {
         }
         if (!labels.length) labelListStatus.textContent = "No labels yet.";
         addLabelButton.disabled = addGoalButton.disabled = saveButton.disabled = false;
+        schedulingStart.disabled = schedulingEnd.disabled = false;
     } catch (error) {
         labelListStatus.textContent = "Could not load goals and labels.";
         saveStatus.textContent = error.message;
     }
 }
 
-loadGoalsAndLabels();
+loadSettings();

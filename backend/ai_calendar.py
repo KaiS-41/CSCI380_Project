@@ -11,6 +11,7 @@ from psycopg.rows import dict_row
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, ValidationError, model_validator
 
 from .db import get_conn
+from .personalization import read_scheduling
 
 
 EVENTS_SQL = """
@@ -205,6 +206,11 @@ def active_goals(user_id):
         ).fetchall()
 
 
+def saved_scheduling(user_id):
+    with get_conn() as conn, conn.cursor(row_factory=dict_row) as cursor:
+        return read_scheduling(cursor, user_id)
+
+
 def run_chat(req, user_id, zone, api_key):
     changes = {change.event_id: change for change in req.draft.changes}
     events = {}
@@ -213,7 +219,11 @@ def run_chat(req, user_id, zone, api_key):
         f"You are the MyTime scheduling assistant. The current local datetime is {now.isoformat()} "
         f"in {zone.key}. The UTC offset can change by date. Use read_schedule for relevant dates "
         "before choosing changes. Imported events are read-only and can be used to spot conflicts. "
-        "The first input contains the user's current active goals from MyTime Settings. "
+        "The first input contains the user's active goals and scheduling windows from MyTime Settings. "
+        "When windows are configured, schedule new and moved events entirely within the matching "
+        "window for that weekday in the saved scheduling time zone (Monday=1 through Sunday=7). "
+        "A day without a window is unavailable when other days have windows. An empty list means "
+        "there are no saved time restrictions. If a request cannot fit, explain and ask for an alternative. "
         "Use saved goal titles, notes, target dates, hours, and priorities when relevant. "
         "When the user asks to work toward their goals, prioritize and schedule from this list. "
         "Ask only for details that are missing from both saved goals and the conversation. "
@@ -228,7 +238,7 @@ def run_chat(req, user_id, zone, api_key):
         "For all-day events use local midnight through the next midnight and set all_day=true."
     )
     inputs = [{"role": "user", "content": json.dumps(
-        {"saved_goals": active_goals(user_id)}, default=str,
+        {"saved_goals": active_goals(user_id), "scheduling": saved_scheduling(user_id)}, default=str,
     )}]
     inputs.extend(message.model_dump() for message in req.messages)
     with httpx.Client(timeout=25, headers={"Authorization": f"Bearer {api_key}"}) as client:
