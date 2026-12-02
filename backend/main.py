@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from .db import get_conn
 from .importer import fetch_ics, normalize_url, parse_events
+from .personalization import personalization_router
 
 app = FastAPI()
 
@@ -338,6 +339,8 @@ def empty_trash(user_id: UUID = Depends(authenticated_user)):
         )
         return {"deleted": result.rowcount}
 
+
+app.include_router(personalization_router(authenticated_user))
 
 # Must come last so it doesn't shadow the /api routes
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
