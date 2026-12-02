@@ -15,7 +15,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
     weekday: "short", month: "short", day: "numeric", year: "numeric",
 });
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const labels = { added: "Added", moved: "Moved", removed: "Removed" };
+const labels = { added: "Added", moved: "Moved", removed: "Removed", relabeled: "Label changed" };
 let storageKey;
 let messages = [];
 let draft = { changes: [] };
@@ -81,6 +81,15 @@ function renderPreview() {
         }
         time.textContent = `${when} · ${event.calendar}`;
         details.append(title, time);
+        if (event.label_name || (event.label_changed && event.status)) {
+            const label = document.createElement("small");
+            if (event.label_name) {
+                label.className = "preview-event-label";
+                label.style.borderInlineStartColor = event.label_color;
+            }
+            label.textContent = event.label_name ?? "No label";
+            details.append(label);
+        }
         item.append(details);
         if (event.status) {
             item.classList.add(event.status);

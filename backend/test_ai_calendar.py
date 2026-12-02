@@ -39,7 +39,7 @@ class CalendarDraftTests(unittest.TestCase):
             result = run_tool("read_schedule", {"start_date": "2026-12-01", "end_date": "2026-12-01"},
                               user_id, zone, changes, editable)
         self.assertEqual(result["events"][0]["event_id"], str(event_id))
-        with self.assertRaisesRegex(ValueError, "app-owned"):
+        with self.assertRaisesRegex(ValueError, "cannot be moved or removed"):
             run_tool("remove_event", {"event_id": event_id}, user_id, zone, changes, editable)
         self.assertEqual(changes, {})
 
@@ -85,3 +85,30 @@ class CalendarDraftTests(unittest.TestCase):
         self.assertEqual(inputs[1:4], [message.model_dump() for message in chat.messages])
         self.assertEqual(result["preview"][0]["status"], "added")
         self.assertIn("click Apply", result["reply"])
+
+    def test_generated_events_start_unlabeled_and_accept_an_owned_label(self):
+        user_id, label_id = uuid4(), uuid4()
+        zone = ZoneInfo("UTC")
+        changes = {}
+        added = run_tool("add_event", {"title": "Practice piano", "start": "2026-12-02T09:00:00Z",
+                                       "end": "2026-12-02T10:00:00Z"}, user_id, zone, changes, {})
+        event_id = next(iter(changes))
+        self.assertIsNone(changes[event_id].label_id)
+        label = {"label_id": label_id, "name": "Music", "notes": None, "color": "#5145BD"}
+        with patch("backend.ai_calendar.available_labels", return_value=[label]) as load:
+            result = run_tool("list_labels", {}, user_id, zone, changes, {})
+            self.assertEqual(result["labels"][0]["label_id"], str(label_id))
+            with self.assertRaisesRegex(ValueError, "label is unavailable"):
+                run_tool("label_event", {"event_id": added["event_id"], "label_id": uuid4()},
+                         user_id, zone, changes, {})
+            run_tool("label_event", {"event_id": added["event_id"], "label_id": label_id},
+                     user_id, zone, changes, {})
+            self.assertEqual(changes[event_id].label_id, label_id)
+            load.assert_called_with(user_id)
+
+        run_tool("move_event", {"event_id": event_id, "start": "2026-12-02T11:00:00Z"},
+                 user_id, zone, changes, {})
+        self.assertEqual(changes[event_id].label_id, label_id)
+        run_tool("label_event", {"event_id": event_id, "label_id": None},
+                 user_id, zone, changes, {})
+        self.assertIsNone(changes[event_id].label_id)
