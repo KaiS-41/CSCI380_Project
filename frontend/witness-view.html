@@ -6,7 +6,7 @@
   <title>Witness View · MyTime</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-auth-required="true">
   <div class="app">
     <header class="topbar">
   <a class="brand" href="index.html" aria-label="MyTime home">
@@ -35,5 +35,7 @@
 <div class="table-notes"><p>Task names and times are hidden in witness view.</p><p>Nudge confirmations appear here.</p></div>
     </main>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
 </body>
 </html>

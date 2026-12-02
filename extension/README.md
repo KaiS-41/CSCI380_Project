@@ -18,6 +18,11 @@ so there is no build step. It runs on fake data until the backend is ready.
    `manifest.json` changes: click the reload arrow on the MyTime card in `chrome://extensions`.
 3. To debug: right-click inside the popup and choose **Inspect**. Console errors show up there.
 
+Before signing in, run the backend and configure Supabase as described in the README.
+Create an account in the web app, then sign in to the extension with that email and password.
+
+The extension stores its own refreshable Supabase session and keeps its local completion marks separate for each account.
+
 Quick preview without installing: open `popup.html` straight in Chrome. It falls back to
 `localStorage`, but the "Open dashboard" and "Import calendar" buttons open normal tabs.
 
@@ -29,26 +34,9 @@ Quick preview without installing: open `popup.html` straight in Chrome. It falls
 | `popup.html` | The popup's layout (header, current task, up next, progress, buttons, footer) |
 | `popup.css` | All styling. Popups can be at most 800px wide and 600px tall |
 | `popup.js` | Draws the data and handles clicks (Mark done, Refresh, Generate my day...) |
-| `api.js` | Data layer. Uses fake data in `chrome.storage` for now. Each function has a `TODO backend` note with the endpoint to call later |
+| `api.js` | Supabase sign-in/session handling and authenticated requests to the backend |
 | `options.html` / `options.js` | "Import calendar" page: paste an iCal link (US-03, FR-27) |
 | `icons/` | Toolbar and store icons |
-
-## Connecting the real backend later
-
-Only `api.js` needs to change. Replace each function body with a `fetch()` call, for example:
-
-```js
-async getSchedule() {
-  const res = await fetch(`${CONFIG.DASHBOARD_URL}/api/schedule/today`, { credentials: "include" });
-  return res.json();
-}
-```
-
-Also add your backend's address to `manifest.json` so the extension may call it:
-
-```json
-"host_permissions": ["http://localhost:8000/*"]
-```
 
 ## Requirements this covers
 

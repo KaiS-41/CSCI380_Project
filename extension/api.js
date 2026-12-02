@@ -1,6 +1,4 @@
 // api.js - the data layer for the popup.
-// Calendar events come from our FastAPI backend (Kai's importer), which saves them in Supabase.
-// Login state and which events you marked done are still saved only in this browser for now.
 
 const CONFIG = {
   // Where the backend runs. Start it with: uvicorn backend.main:app --reload
@@ -8,12 +6,11 @@ const CONFIG = {
   DASHBOARD_URL: "http://localhost:8000",
 };
 
-// Things the backend doesn't store yet (no accounts or "done" field in the database).
 const LOCAL_DEFAULTS = {
-  loggedIn: true,
-  user: { name: "Mehak" },
   doneKeys: [],
 };
+let refreshSessionPromise = null;
+let pendingMfaSession = null;
 
 // Storage helper: uses chrome.storage when running as an extension,
 // and falls back to localStorage if you open popup.html directly in a browser tab to preview it.
@@ -33,24 +30,104 @@ const storage = {
     if (this.hasChrome()) return chrome.storage.local.set({ [key]: value });
     localStorage.setItem(key, JSON.stringify(value));
   },
+  async remove(key) {
+    if (this.hasChrome()) return chrome.storage.local.remove(key);
+    localStorage.removeItem(key);
+  },
 };
 
 async function loadLocal() {
-  const saved = await storage.get("mytimeLocal");
-  return { ...LOCAL_DEFAULTS, ...(saved || {}) };
+  const session = await storage.get("mytimeAuthSession");
+  if (!session) {
+    return { ...LOCAL_DEFAULTS, loggedIn: false, user: null, session: null };
+  }
+  const saved = await storage.get(`mytimeLocal:${session.user.id}`);
+  const name = session.user.user_metadata?.username || session.user.email || "Account";
+  return {
+    ...LOCAL_DEFAULTS,
+    ...(saved || {}),
+    loggedIn: true,
+    user: { id: session.user.id, name },
+    session,
+  };
 }
 
 async function saveLocal(local) {
-  await storage.set("mytimeLocal", local);
+  if (local.user?.id) {
+    await storage.set(`mytimeLocal:${local.user.id}`, { doneKeys: local.doneKeys });
+  }
 }
 
-// Call the backend and return the JSON. Throws an Error with a readable message if it fails.
+async function getSupabaseConfig() {
+  const response = await fetch(`${CONFIG.API_URL}/api/config`);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || `Server error (${response.status})`);
+  }
+  return data;
+}
+
+async function authRequest(path, payload, config, accessToken, method = "POST") {
+  const headers = { apikey: config.supabase_anon_key };
+  if (method !== "GET") headers["Content-Type"] = "application/json";
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const response = await fetch(`${config.supabase_url}${path}`, {
+    method,
+    headers,
+    ...(method === "GET" ? {} : { body: JSON.stringify(payload) }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.msg || data.message || data.error_description || data.error || "Supabase sign-in failed.");
+  }
+  return data;
+}
+
+async function getValidSession() {
+  const session = await storage.get("mytimeAuthSession");
+  if (!session) {
+    throw new Error("Please log in to use your schedule.");
+  }
+  if (session.expires_at > Math.floor(Date.now() / 1000) + 30) {
+    return session;
+  }
+  if (!refreshSessionPromise) {
+    refreshSessionPromise = (async () => {
+      try {
+        const config = await getSupabaseConfig();
+        const refreshed = await authRequest(
+          "/auth/v1/token?grant_type=refresh_token",
+          { refresh_token: session.refresh_token },
+          config,
+        );
+        const updatedSession = {
+          ...refreshed,
+          expires_at: refreshed.expires_at || Math.floor(Date.now() / 1000) + refreshed.expires_in,
+        };
+        await storage.set("mytimeAuthSession", updatedSession);
+        return updatedSession;
+      } catch (error) {
+        await storage.remove("mytimeAuthSession");
+        throw new Error("Your session expired. Please log in again.", { cause: error });
+      }
+    })();
+  }
+  try {
+    return await refreshSessionPromise;
+  } finally {
+    refreshSessionPromise = null;
+  }
+}
+
 async function request(path, options = {}) {
+  const session = await getValidSession();
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${session.access_token}`);
   let response;
   try {
-    response = await fetch(CONFIG.API_URL + path, options);
-  } catch {
-    throw new Error("Can't reach the MyTime server. Is the backend running?");
+    response = await fetch(CONFIG.API_URL + path, { ...options, headers });
+  } catch (error) {
+    throw new Error("Can't reach the MyTime server. Is the backend running?", { cause: error });
   }
   let data = null;
   try {
@@ -59,6 +136,14 @@ async function request(path, options = {}) {
     data = null;
   }
   if (!response.ok) {
+    if (response.status === 401) {
+      await storage.remove("mytimeAuthSession");
+      throw new Error("Your session expired. Please log in again.");
+    }
+    if (response.status === 403 && data?.detail === "Complete multi-factor authentication to continue.") {
+      await storage.remove("mytimeAuthSession");
+      throw new Error("Please log in again and complete authenticator verification.");
+    }
     throw new Error((data && data.detail) || `Server error (${response.status})`);
   }
   return data;
@@ -142,17 +227,74 @@ const api = {
   },
 
   async logout() {
-    const local = await loadLocal();
-    local.loggedIn = false;
-    await saveLocal(local);
-    return buildSchedule();
+    const session = await storage.get("mytimeAuthSession");
+    let logoutWarning = "";
+    if (session) {
+      try {
+        const config = await getSupabaseConfig();
+        await authRequest("/auth/v1/logout", {}, config, session.access_token);
+      } catch (error) {
+        logoutWarning = error.message;
+      }
+    }
+    await storage.remove("mytimeAuthSession");
+    const state = await buildSchedule();
+    return { ...state, logoutWarning };
   },
 
-  // Demo only until account setup is done on the backend
-  async demoLogin() {
-    const local = await loadLocal();
-    local.loggedIn = true;
-    await saveLocal(local);
+  async login(email, password) {
+    const config = await getSupabaseConfig();
+    const session = await authRequest(
+      "/auth/v1/token?grant_type=password",
+      { email, password },
+      config,
+    );
+    const factors = await authRequest(
+      "/auth/v1/factors",
+      null,
+      config,
+      session.access_token,
+      "GET",
+    );
+    if (!Array.isArray(factors.totp)) {
+      throw new Error("Supabase returned an invalid authenticator factor list.");
+    }
+    const factor = factors.totp.find((item) => item.status === "verified");
+    if (!factor) {
+      return { mfaSetupRequired: true };
+    }
+    pendingMfaSession = { config, factorId: factor.id, session };
+    return { mfaRequired: true };
+  },
+
+  async verifyMfa(code) {
+    if (!pendingMfaSession) {
+      throw new Error("Please sign in again before entering an authenticator code.");
+    }
+    const { config, factorId, session } = pendingMfaSession;
+    const challenge = await authRequest(
+      `/auth/v1/factors/${encodeURIComponent(factorId)}/challenge`,
+      {},
+      config,
+      session.access_token,
+    );
+    const verifiedSession = await authRequest(
+      `/auth/v1/factors/${encodeURIComponent(factorId)}/verify`,
+      { challenge_id: challenge.id, code },
+      config,
+      session.access_token,
+    );
+    if (!verifiedSession.access_token) {
+      throw new Error("Supabase did not return a verified session.");
+    }
+    const updatedSession = {
+      ...session,
+      ...verifiedSession,
+      expires_at: verifiedSession.expires_at
+        || Math.floor(Date.now() / 1000) + verifiedSession.expires_in,
+    };
+    await storage.set("mytimeAuthSession", updatedSession);
+    pendingMfaSession = null;
     return buildSchedule();
   },
 

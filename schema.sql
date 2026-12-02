@@ -1,9 +1,16 @@
 create table if not exists imported_calendar_sources (
   calendar_id  uuid primary key default gen_random_uuid(),
+  user_id      uuid references auth.users(id) on delete cascade,
   name         text not null,
   ics_url      text not null,
   created_at   timestamptz not null default now()    
 );
+
+alter table imported_calendar_sources
+  add column if not exists user_id uuid references auth.users(id) on delete cascade;
+
+create index if not exists imported_calendar_sources_user_id_idx
+  on imported_calendar_sources(user_id);
 
 create table if not exists imported_events (
   event_id     uuid primary key default gen_random_uuid(),
