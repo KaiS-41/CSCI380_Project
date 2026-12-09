@@ -224,9 +224,12 @@ const api = {
     return buildSchedule();
   },
 
-  // TODO backend: call the AI endpoint when it exists (POST /api/schedules/generate)
-  async generateDay() {
-    return buildSchedule();
+  // US-01: open AI chat with a "plan my day" request typed in, ready to send.
+  // The AI chat page (POST /api/ai-calendar/chat) builds the plan and saves it when you click Apply.
+  generateDay() {
+    const prompt =
+      "Plan my day for today. Keep my existing events where they are and fit in time for my goals.";
+    this.openDashboard("/ai-chat.html?prompt=" + encodeURIComponent(prompt));
   },
 
   async logout() {

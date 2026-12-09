@@ -206,6 +206,19 @@ undoButton.addEventListener("click", () => {
     statusText.textContent = "";
 });
 
+// The extension's "Generate my day" button opens this page with ?prompt=...
+// Put that text in the message box so the user only has to press Send.
+function fillPromptFromLink() {
+    const params = new URLSearchParams(location.search);
+    const prompt = params.get("prompt");
+    if (!prompt) return;
+    params.delete("prompt");
+    const rest = params.toString();
+    history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+    if (!input.value) input.value = prompt.slice(0, 4000);
+    input.focus();
+}
+
 mytimeAuth.ready.then((session) => {
     if (!session) return;
     storageKey = `mytime-chat:${session.user.id}`;
@@ -218,4 +231,5 @@ mytimeAuth.ready.then((session) => {
     messages.forEach(appendMessage);
     renderPreview();
     refreshControls();
+    fillPromptFromLink();
 });
