@@ -1,5 +1,3 @@
-// popup.js - draws the popup and handles button clicks.
-// Every time you click the extension icon, Chrome loads popup.html fresh and this file runs again.
 
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -15,7 +13,6 @@ function nowMinutes() {
   return d.getHours() * 60 + d.getMinutes();
 }
 
-// Pick the task for the card: "Now", "Overdue", "Next", or none when the day is over.
 function pickCurrentTask(tasks) {
   const now = nowMinutes();
   const open = tasks.filter((t) => !t.done);
@@ -44,7 +41,6 @@ function showToast(text) {
   showToast.timer = setTimeout(() => (toast.hidden = true), 2500);
 }
 
-// Shown when the backend can't be reached or returns an error.
 function showError(message) {
   state = null; // stops the "Synced X sec ago" timer from covering the error
   if (/log in/i.test(message)) {
@@ -60,7 +56,6 @@ function showError(message) {
   $("markDoneBtn").hidden = true;
 }
 
-// ---------- drawing
 function render() {
   const loggedIn = state.loggedIn;
   $("appView").hidden = !loggedIn;
@@ -70,12 +65,11 @@ function render() {
   $("syncStatus").textContent = loggedIn ? syncText(state.lastSynced) : "";
   if (!loggedIn) return;
 
-  // Current task card
   const { task, label } = pickCurrentTask(state.tasks);
   if (task) {
     $("nowLabel").textContent = `${label}, ${task.start} - ${task.end}`;
     $("nowTitle").textContent = task.title;
-    $("nowPriority").textContent = task.fixed ? "From your calendar" : `${task.priority} priority`;
+        $("nowPriority").textContent = task.fixed ? "From your calendar" : "Added in MyTime";
     $("markDoneBtn").hidden = false;
     $("markDoneBtn").dataset.taskId = task.id;
   } else {
@@ -85,7 +79,6 @@ function render() {
     $("markDoneBtn").hidden = true;
   }
 
-  // Up next: the next 3 unfinished tasks after the current one
   const list = $("upNext");
   list.replaceChildren();
   const next = state.tasks.filter((t) => !t.done && (!task || t.id !== task.id)).slice(0, 3);
@@ -113,7 +106,6 @@ function render() {
     list.append(li);
   }
 
-  // Progress
   const done = state.tasks.filter((t) => t.done).length;
   const total = state.tasks.length;
   const pct = total ? Math.round((done / total) * 100) : 0;
@@ -121,11 +113,9 @@ function render() {
   $("progFill").style.width = pct + "%";
   $("progBar").setAttribute("aria-valuenow", String(pct));
 
-  // Calendars
   $("calList").textContent = "Calendars: " + (state.calendars.join(", ") || "none");
 }
 
-// ---------- actions
 async function refresh() {
   const btn = $("refreshBtn");
   btn.classList.add("spinning");
@@ -155,21 +145,7 @@ $("markDoneBtn").addEventListener("click", async (e) => {
   }
 });
 
-$("generateBtn").addEventListener("click", async (e) => {
-  const btn = e.currentTarget;
-  btn.disabled = true;
-  btn.textContent = "Generating...";
-  try {
-    state = await api.generateDay();
-    render();
-    showToast("Your day is ready");
-  } catch (err) {
-    showError(err.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Generate my day";
-  }
-});
+$("generateBtn").addEventListener("click", () => api.generateDay());
 
 $("chatBtn").addEventListener("click", () => api.openDashboard("/ai-chat.html"));
 $("dashBtn").addEventListener("click", () => api.openDashboard("/"));
