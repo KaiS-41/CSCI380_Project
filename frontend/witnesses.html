@@ -22,28 +22,29 @@
   <div class="stack">
     <section class="panel box">
       <h2>Invite a witness</h2>
-      <div class="row input-action"><input type="email" aria-label="Email address" placeholder="Email address"><button type="button" aria-disabled="true" class="button primary">Send invite</button></div>
-      <div class="placeholder-note">Invitation errors appear here</div>
+      <form id="witness-invite-form">
+        <div class="row input-action">
+          <input id="witness-email" type="email" autocomplete="email" aria-label="Email address" placeholder="Email address" required>
+          <button type="submit" class="button primary">Send invite</button>
+        </div>
+      </form>
+      <div id="witness-status" class="placeholder-note" role="status" aria-live="polite"></div>
     </section>
     <section class="panel box">
-      <h2>My witnesses <span class="count">3 of 10</span></h2>
-      <ul class="witness-list">
-<li><span class="person"><span class="avatar mint" aria-hidden="true">ML</span><strong>Morgan Lee</strong></span><span class="badge accepted">Accepted</span><button type="button" aria-disabled="true" class="button small">Remove</button></li>
-<li><span class="person"><span class="avatar peach" aria-hidden="true">AC</span><strong>Avery Chen</strong></span><span class="badge accepted">Accepted</span><button type="button" aria-disabled="true" class="button small">Remove</button></li>
-<li><span class="person"><span class="avatar lilac" aria-hidden="true">RP</span><strong>Riley Patel</strong></span><span class="badge pending">Pending</span><button type="button" aria-disabled="true" class="button small">Cancel invite</button></li></ul>
+      <h2>My witnesses <span id="witness-count" class="count">0</span></h2>
+      <ul id="witness-list" class="witness-list"></ul>
     </section>
   </div>
   <div class="stack">
     <section class="panel box">
       <h2>Invite preview</h2>
-      <div class="invite-preview"><strong>Morgan invited you to be a witness</strong><p>You can see task status, priority scores, and overall progress.</p></div>
-      <div class="row two"><button type="button" aria-disabled="true" class="button primary">Accept</button><button type="button" aria-disabled="true" class="button ">Decline</button></div>
+      <div class="invite-preview"><strong id="incoming-inviter">No pending invitations</strong><p id="incoming-message">Invitations from other users will appear here.</p></div>
+      <div class="row two"><button id="accept-invitation" type="button" class="button primary" disabled>Accept</button><button id="decline-invitation" type="button" class="button " disabled>Decline</button></div>
     </section>
     <section class="panel box">
       <h2>I’m a witness for</h2>
-      <div class="witness-for">
-        <span class="person"><span class="avatar mint" aria-hidden="true">ML</span><span><strong>Morgan Lee</strong><small>2 tasks done</small></span></span>
-        <a href="witness-view.html" class="button tint">View progress</a>
+      <div id="accepted-witnesses" class="witness-for">
+        <span class="muted">No accepted invitations yet.</span>
       </div>
     </section>
   </div>
@@ -52,5 +53,6 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
+  <script src="witnesses.js"></script>
 </body>
 </html>
