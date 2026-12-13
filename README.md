@@ -16,3 +16,4 @@ Sign in and open **AI Chat**. Ask to add, move, or remove an event, then
 review the affected days in **Schedule preview**. **Apply** saves the changes
 in one transaction. The draft stays in the current browser tab and **Undo**
 discards it. The first **Show calendar** load creates your **MyTime** calendar.
+
