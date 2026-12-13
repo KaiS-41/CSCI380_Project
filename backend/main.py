@@ -15,6 +15,7 @@ from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
 from .importer import fetch_ics, normalize_url, parse_events
 from .personalization import personalization_router
+from .witnesses import witnesses_router
 
 app = FastAPI()
 
@@ -450,6 +451,7 @@ def empty_trash(user_id: UUID = Depends(authenticated_user)):
 
 app.include_router(personalization_router(authenticated_user))
 app.include_router(ai_calendar_router(authenticated_user))
+app.include_router(witnesses_router(authenticated_user))
 
 # Must come last so it doesn't shadow the /api routes
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
