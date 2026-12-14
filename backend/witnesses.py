@@ -121,6 +121,43 @@ def send_invitation_email(
             server.ehlo()
             _send_message(server, settings, message)
 
+# Sending email to the owner if accepted or declined the invitation
+def send_invitation_response_email(
+    settings: SMTPSettings,
+    recipient: str,
+    witness_name: str,
+    status: Literal["accepted", "declined"],
+) -> None:
+    witnesses_url = f"{settings.app_base_url}/witnesses.html"
+    response_text = "accepted" if status == "accepted" else "declined"
+    message = EmailMessage()
+    message["From"] = settings.sender
+    message["To"] = recipient
+    message["Subject"] = f"Your MyTime witness invitation was {response_text}"
+    message.set_content(
+        f"{witness_name} {response_text} your invitation to be a witness.\n"
+        f"View your witnesses: {witnesses_url}\n"
+    )
+    message.add_alternative(
+        f"<p>{html.escape(witness_name)} {response_text} your invitation to be a witness.</p>"
+        f'<p><a href="{html.escape(witnesses_url, quote=True)}">'
+        "View your witnesses</a></p>",
+        subtype="html",
+    )
+
+    context = ssl.create_default_context()
+    if settings.use_ssl:
+        with smtplib.SMTP_SSL(
+            settings.host, settings.port, timeout=15, context=context
+        ) as server:
+            _send_message(server, settings, message)
+    else:
+        with smtplib.SMTP(settings.host, settings.port, timeout=15) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            _send_message(server, settings, message)
+
 
 def _send_message(server, settings: SMTPSettings, message: EmailMessage) -> None:
     if settings.username:
@@ -272,6 +309,44 @@ def witnesses_router(authenticated_user) -> APIRouter:
             ).fetchone()
             if updated is None:
                 raise HTTPException(status_code=404, detail="Invitation not found or already handled.")
+            owner = conn.execute(
+                """
+                select account.email,
+                       coalesce(nullif(witness.raw_user_meta_data->>'username', ''), witness.email)
+                from auth.users account
+                join auth.users witness on witness.id = %s
+                where account.id = %s
+                """,
+                (user_id, owner_id),
+            ).fetchone()
+            if owner is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="The schedule owner's account could not be found.",
+                )
+
+        recipient_email, witness_name = owner
+        try:
+            settings = smtp_settings()
+            send_invitation_response_email(
+                settings, recipient_email, witness_name, response.status
+            )
+        except HTTPException as error:
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    f"The invitation was {response.status}, but the notification "
+                    "email could not be sent."
+                ),
+            ) from error
+        except (OSError, smtplib.SMTPException) as error:
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    f"The invitation was {response.status}, but the notification "
+                    "email could not be sent."
+                ),
+            ) from error
         return {"status": response.status}
 
     return router
