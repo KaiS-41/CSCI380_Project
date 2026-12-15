@@ -21,17 +21,9 @@ create table if not exists imported_events (
   end_utc      timestamptz not null,
   all_day      boolean not null default false,
   location     text, 
-  completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed')),
   trashed_at timestamptz,
   unique (source_id, uid, start_utc)
 );
-
--- Needs since imported events not treated the same. Forgot the priroity
-alter table imported_events
-  add column if not exists priority_score integer check (priority_score >= 0),
-  add column if not exists completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed'));
 
 -- Below commands and reasons:
 -- Blocks Supabase's REST API from reading tables for privacy concerns
