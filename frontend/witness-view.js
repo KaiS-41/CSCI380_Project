@@ -14,8 +14,8 @@ function localDateValue(date) {
 
 eventDay.value = localDateValue(new Date());
 
-async function requestWitnessView(path) {
-    const response = await mytimeAuth.apiFetch(path);
+async function requestWitnessView(path, options) {
+    const response = await mytimeAuth.apiFetch(path, options);
     const data = await response.json().catch(() => null);
     if (!response.ok || data === null) {
         throw new Error(data?.detail || "Could not load task progress.");
@@ -23,7 +23,7 @@ async function requestWitnessView(path) {
     return data;
 }
 
-function makeTaskRow(task, index) {
+function makeTaskRow(task, index, ownerId) {
     const row = document.createElement("tr");
 
     const taskId = document.createElement("th");
@@ -55,8 +55,21 @@ function makeTaskRow(task, index) {
     const nudgeButton = document.createElement("button");
     nudgeButton.type = "button";
     nudgeButton.className = "button tint small";
-    nudgeButton.setAttribute("aria-disabled", "true");
     nudgeButton.textContent = "Nudge";
+    nudgeButton.addEventListener("click", async () => {
+        nudgeButton.disabled = true;
+        try {
+            await requestWitnessView(
+                `/api/witnesses/${encodeURIComponent(ownerId)}/tasks/${encodeURIComponent(task.event_id)}/nudge`,
+                { method: "POST" },
+            );
+            alert(`Succesffully Nudged :) `);
+        } catch (error) {
+            alert(`Could not nudge: ${error.message}`);
+        } finally {
+            nudgeButton.disabled = false;
+        }
+    });
     actionCell.append(nudgeButton);
 
     row.append(taskId, priority, statusCell, actionCell);
@@ -103,7 +116,7 @@ async function loadWitnessTaskProgress() {
         : 0;
     tasksDone.textContent = `${completedCount} / ${trackedTasks.length}`;
     completionRate.textContent = `${completionPercentage}%`;
-    taskRows.replaceChildren(...tasks.map(makeTaskRow));
+    taskRows.replaceChildren(...tasks.map((task, index) => makeTaskRow(task, index, ownerId)));
     taskStatus.textContent = tasks.length
         ? `Events loaded for ${eventDay.value}.`
         : `No events on ${eventDay.value}.`;
