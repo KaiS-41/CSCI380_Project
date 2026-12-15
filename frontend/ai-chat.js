@@ -206,8 +206,7 @@ undoButton.addEventListener("click", () => {
     statusText.textContent = "";
 });
 
-// The extension's "Generate my day" button opens this page with ?prompt=...
-// Put that text in the message box so the user only has to press Send.
+// Calendar and extension shortcuts open this page with a prompt ready to review and send.
 function fillPromptFromLink() {
     const params = new URLSearchParams(location.search);
     const prompt = params.get("prompt");

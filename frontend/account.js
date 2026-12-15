@@ -75,7 +75,6 @@ function showTotpSetup(factor) {
         keyLabel.textContent = "Setup key:";
         const secret = document.createElement("code");
         secret.id = "totp-setup-secret";
-        secret.style.cssText = "display:block;overflow-wrap:anywhere;padding:12px;background:#f3f4f6";
         setupDetails.append(description, qr, keyLabel, secret);
         codeLabel.before(setupDetails);
     }
