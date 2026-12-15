@@ -72,8 +72,18 @@
                 <select id="event-label-options" aria-label="Event label"></select>
               </fieldset>
               <p id="event-label-status" role="status" hidden></p>
+              <fieldset class="label-picker">
+                <legend>Priority score</legend>
+                <div class="row two">
+                  <input id="event-priority-score" inputmode="numeric" aria-label="Priority score">
+                  <button id="save-event-priority" type="button" class="button">Save Score</button>
+                </div>
+              </fieldset>
+              <p id="event-priority-status" role="status" hidden></p>
+              <p id="event-completion-status" class="settings-status" role="status" hidden></p>
+              <p id="event-completion-note" class="muted" hidden></p>
               <div class="row two">
-                <label class="check"><input id="event-done" type="checkbox">Done</label>
+                <label class="check"><input id="event-completion" type="checkbox" disabled>Done</label>
                 <select id="event-notify" class="button" aria-label="Notify before event" aria-describedby="reminder-note">
                   <option value="" hidden>Notify</option>
                   <option value="off">Off</option>
