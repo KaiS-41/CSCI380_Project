@@ -97,32 +97,29 @@ function renderAcceptedInvitations(invitations) {
         return;
     }
 
-    acceptedWitnesses.replaceChildren(...accepted.map((invitation) => {
-        const entry = document.createElement("div");
-        entry.className = "witness-for-item";
+    const invitation = accepted[0];
+    const person = document.createElement("span");
+    person.className = "person";
+    const avatar = document.createElement("span");
+    avatar.className = "avatar mint";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = initials(invitation.name);
 
-        const person = document.createElement("span");
-        person.className = "person";
-        const avatar = document.createElement("span");
-        avatar.className = "avatar mint";
-        avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = initials(invitation.name);
+    const identity = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = invitation.name;
+    const details = document.createElement("small");
+    details.textContent = accepted.length > 1
+        ? `${accepted.length} accepted invitations`
+        : "Accepted";
+    identity.append(name, details);
+    person.append(avatar, identity);
 
-        const identity = document.createElement("span");
-        const name = document.createElement("strong");
-        name.textContent = invitation.name;
-        const details = document.createElement("small");
-        details.textContent = "Accepted";
-        identity.append(name, details);
-        person.append(avatar, identity);
-
-        const viewLink = document.createElement("a");
-        viewLink.href = `witness-view.html?owner_id=${encodeURIComponent(invitation.owner_id)}`;
-        viewLink.className = "button tint";
-        viewLink.textContent = "View progress";
-        entry.append(person, viewLink);
-        return entry;
-    }));
+    const viewLink = document.createElement("a");
+    viewLink.href = "witness-view.html";
+    viewLink.className = "button tint";
+    viewLink.textContent = "View progress";
+    acceptedWitnesses.replaceChildren(person, viewLink);
 }
 
 async function loadInvitations() {
