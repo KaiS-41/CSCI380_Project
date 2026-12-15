@@ -21,12 +21,14 @@ logger = logging.getLogger(__name__)
 EVENTS_SQL = """
     select e.event_id, s.calendar_id as source_id, s.name as calendar,
            e.title, e.start_utc as start, e.end_utc as end, e.all_day, e.location,
-           s.created_at as imported_at, true as imported, e.trashed_at
+           s.created_at as imported_at, true as imported, e.trashed_at,
+           e.completion_status, e.reminder_minutes
     from imported_events e join imported_calendar_sources s on s.calendar_id = e.source_id
     where s.user_id = %s
     union all
     select e.event_id, c.calendar_id, c.name, e.title, e.start_utc, e.end_utc,
-           e.all_day, e.location, c.created_at, false, e.trashed_at
+           e.all_day, e.location, c.created_at, false, e.trashed_at,
+           e.completion_status, e.reminder_minutes
     from calendar_events e join calendars c using (user_id, calendar_id)
     where e.user_id = %s
 """
