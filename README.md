@@ -36,8 +36,12 @@ To import a calendar, use an iCal (`.ics`) URL the server can fetch without sign
 
 ## MyTime AI calendar
 
-To enable AI scheduling, set `OPENAI_API_KEY` in the root `.env` and restart
-the server. Set `OPENAI_MODEL` to override the default `gpt-4.1-mini`.
+Set `OPENAI_API_KEY` in the root `.env` to use OpenAI for AI scheduling.
+Set `GEMINI_API_KEY` to enable Gemini when an OpenAI request fails or
+when the server has no OpenAI key. A fallback turn sends its chat and calendar
+context to Gemini. Restart the server after updating the configuration.
+`OPENAI_MODEL` and `GEMINI_MODEL` override the defaults of `gpt-4.1-mini` and
+`gemini-3.5-flash-lite`, respectively.
 
 Sign in and open **AI Chat**. Ask to add, move, or remove an event, then
 review the affected days in **Schedule preview**. **Apply** saves the changes
