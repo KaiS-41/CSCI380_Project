@@ -15,7 +15,6 @@ const selectedEventName = document.getElementById("selected-event-name");
 const selectedEventTime = document.getElementById("selected-event-time");
 const selectedEventLocation = document.getElementById("selected-event-location");
 const selectedEventCalendar = document.getElementById("selected-event-calendar");
-const eventDone = document.getElementById("event-done");
 const eventNotify = document.getElementById("event-notify");
 const reminderNote = document.getElementById("reminder-note");
 const eventSaveError = document.getElementById("event-save-error");
@@ -24,6 +23,11 @@ const savingEvents = new Set();
 
 const trashEventButton = document.getElementById("trash-event");
 const trashEventStatus = document.getElementById("trash-event-status");
+const eventCompletion = document.getElementById("event-completion");
+const eventCompletionStatus = document.getElementById("event-completion-status");
+const eventPriorityScore = document.getElementById("event-priority-score");
+const saveEventPriorityButton = document.getElementById("save-event-priority");
+const eventPriorityStatus = document.getElementById("event-priority-status");
 const calendarLabelList = document.getElementById("calendar-label-list");
 const calendarLabelStatus = document.getElementById("calendar-label-status");
 const eventLabelPicker = document.getElementById("event-label-picker");
@@ -33,6 +37,8 @@ let calendarLabels = [];
 let eventLabels = new Map();
 const hiddenLabelIds = new Set();
 const savingEventLabels = new Set();
+const savingEventCompletion = new Set();
+const savingEventPriority = new Set();
 
 // stores the events and changes based on view init.
 let calendarEvents = [];
@@ -162,6 +168,8 @@ function renderSelectedEvent() {
     selectedEventEmpty.hidden = isSelected;
     selectedEventDetails.hidden = !isSelected;
     if (!isSelected) {
+        eventCompletionStatus.hidden = true;
+        eventPriorityStatus.hidden = true;
         return;
     }
 
@@ -170,13 +178,17 @@ function renderSelectedEvent() {
     selectedEventCalendar.textContent = selectedEvent.calendar || "Imported calendar";
     selectedEventLocation.textContent = selectedEvent.location || "";
     selectedEventLocation.hidden = !selectedEvent.location;
-    eventDone.checked = selectedEvent.completion_status === "done";
+    eventCompletion.checked = selectedEvent.completion_status === "completed";
+    eventCompletion.disabled = savingEventCompletion.has(selectedEvent.event_id);
+    eventNotify.disabled = savingEvents.has(selectedEvent);
     eventNotify.value = selectedEvent.reminder_minutes ?? "";
-    eventDone.disabled = eventNotify.disabled = savingEvents.has(selectedEvent);
     reminderNote.hidden = selectedEvent.reminder_minutes == null;
-    reminderNote.textContent = eventDone.checked ? "Reminders pause while marked Done."
+    reminderNote.textContent = eventCompletion.checked ? "Reminders pause while marked Done."
         : reminderTime(selectedEvent) <= Date.now() ? "This reminder time has passed."
         : "Keep this calendar open for reminders.";
+    eventPriorityScore.value = selectedEvent.priority_score ?? "";
+    eventPriorityScore.disabled = savingEventPriority.has(selectedEvent.event_id);
+    saveEventPriorityButton.disabled = savingEventPriority.has(selectedEvent.event_id);
     renderEventLabels(selectedEvent);
 }
 
@@ -184,7 +196,7 @@ async function saveEventChange(change) {
     const event = selectedEvent;
     if (!event || savingEvents.has(event)) return;
     savingEvents.add(event);
-    eventDone.disabled = eventNotify.disabled = true;
+    eventNotify.disabled = true;
     eventSaveError.hidden = true;
     let failed = false;
     try {
@@ -207,8 +219,6 @@ async function saveEventChange(change) {
     }
 }
 
-eventDone.addEventListener("change", () =>
-    saveEventChange({ completion_status: eventDone.checked ? "done" : "not done" }));
 eventNotify.addEventListener("change", () => {
     const minutes = eventNotify.value === "off" ? null : Number(eventNotify.value);
     if (minutes != null && window.Notification?.permission === "default") {
@@ -225,7 +235,7 @@ let lastReminderCheck = Date.now();
 function checkReminders() {
     const now = Date.now();
     const due = calendarEvents.filter(event => {
-        if (event.reminder_minutes == null || event.completion_status === "done") return false;
+        if (event.reminder_minutes == null || event.completion_status === "completed") return false;
         const time = reminderTime(event);
         return lastReminderCheck < time && time <= now;
     });
@@ -308,6 +318,92 @@ eventLabelOptions.addEventListener("change", async () => {
     }
 });
 
+saveEventPriorityButton.addEventListener("click", async () => {
+    const event = selectedEvent;
+    if (!event || savingEventPriority.has(event.event_id)) {
+        return;
+    }
+
+    const value = eventPriorityScore.value.trim();
+    const priorityScore = value === "" ? null : Number(value);
+    if (priorityScore !== null && (!Number.isInteger(priorityScore) || priorityScore < 0)) {
+        eventPriorityStatus.textContent = "Enter a whole number of 0 or greater.";
+        eventPriorityStatus.hidden = false;
+        return;
+    }
+
+    savingEventPriority.add(event.event_id);
+    eventPriorityScore.disabled = true;
+    saveEventPriorityButton.disabled = true;
+    eventPriorityStatus.hidden = true;
+    try {
+        const response = await mytimeAuth.apiFetch(
+            `/api/events/${encodeURIComponent(event.event_id)}/priority`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ priority_score: priorityScore }),
+            },
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not save the priority score.");
+        }
+        event.priority_score = data.priority_score;
+        if (selectedEvent === event) {
+            eventPriorityStatus.textContent = "Priority score saved.";
+            eventPriorityStatus.hidden = false;
+        }
+    } catch (error) {
+        if (selectedEvent === event) {
+            eventPriorityStatus.textContent = error.message;
+            eventPriorityStatus.hidden = false;
+        }
+    } finally {
+        savingEventPriority.delete(event.event_id);
+        renderCalendar();
+    }
+});
+
+eventCompletion.addEventListener("change", async () => {
+    const event = selectedEvent;
+    if (!event || savingEventCompletion.has(event.event_id)) {
+        return;
+    }
+
+    const previousStatus = event.completion_status;
+    const completionStatus = eventCompletion.checked ? "completed" : "pending";
+    savingEventCompletion.add(event.event_id);
+    eventCompletion.disabled = true;
+    eventCompletionStatus.hidden = true;
+    try {
+        const response = await mytimeAuth.apiFetch(
+            `/api/events/${encodeURIComponent(event.event_id)}/completion`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ completion_status: completionStatus }),
+            },
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not update event completion.");
+        }
+        event.completion_status = data.completion_status;
+        eventCompletionStatus.textContent = "Completion status saved.";
+        eventCompletionStatus.hidden = false;
+    } catch (error) {
+        event.completion_status = previousStatus;
+        if (selectedEvent === event) {
+            eventCompletionStatus.textContent = error.message;
+            eventCompletionStatus.hidden = false;
+        }
+    } finally {
+        savingEventCompletion.delete(event.event_id);
+        renderCalendar();
+    }
+});
+
 async function loadCalendarLabels() {
     try {
         const response = await mytimeAuth.apiFetch("/api/calendar-labels");
@@ -345,6 +441,8 @@ function makeEventElement(event) {
     item.setAttribute("aria-pressed", String(selectedEvent === event));
     item.addEventListener("click", () => {
         eventLabelStatus.hidden = true;
+        eventCompletionStatus.hidden = true;
+        eventPriorityStatus.hidden = true;
         selectedEvent = event;
         renderCalendar();
     });
@@ -352,6 +450,8 @@ function makeEventElement(event) {
         if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") {
             keyboardEvent.preventDefault();
             eventLabelStatus.hidden = true;
+            eventCompletionStatus.hidden = true;
+            eventPriorityStatus.hidden = true;
             selectedEvent = event;
             renderCalendar();
         }
@@ -399,7 +499,7 @@ function renderWeeklyProgress(eventsByDate) {
     const monday = startOfWeek(selectedEvent ? eventStart(selectedEvent) : selectedDate);
     const dates = Array.from({ length: 7 }, (_, offset) => addDays(monday, offset));
     const tasks = dates.flatMap(date => eventsByDate.get(dateKey(date)) || []);
-    const done = tasks.filter(event => event.completion_status === "done").length;
+    const done = tasks.filter(event => event.completion_status === "completed").length;
     const percent = tasks.length ? Math.round(done * 100 / tasks.length) : 0;
     document.getElementById("weekly-count").textContent =
         `${done} of ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} done`;

@@ -23,7 +23,16 @@ function calendar(loadResponse) {
         mytimeAuth: {
             apiFetch(path, options) {
                 if (!options) return loadResponse ?? new Promise(() => {});
-                saves.push([path, JSON.parse(options.body)]);
+                const body = JSON.parse(options.body);
+                saves.push([path, body]);
+                if (path.endsWith("/completion")) {
+                    return {
+                        ok: !context.fail,
+                        json: async () => context.fail
+                            ? { detail: "Could not update event completion." }
+                            : body,
+                    };
+                }
                 return { ok: !context.fail };
             },
         },
