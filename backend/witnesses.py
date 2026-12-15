@@ -4,12 +4,14 @@ import re
 import smtplib
 import ssl
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
 from email.message import EmailMessage
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, StringConstraints, field_validator
 
 from .db import get_conn
@@ -169,6 +171,91 @@ def _send_message(server, settings: SMTPSettings, message: EmailMessage) -> None
 
 def witnesses_router(authenticated_user) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/api/witnesses/{owner_id}/tasks")
+    def list_witness_tasks(
+        owner_id: UUID,
+        user_id: UUID = Depends(authenticated_user),
+        event_day: date = Query(...),
+        time_zone: str = Query(..., min_length=1, max_length=100),
+    ):
+        try:
+            zone = ZoneInfo(time_zone)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise HTTPException(status_code=422, detail="Invalid time zone.") from error
+
+        day_start = datetime.combine(event_day, time.min).replace(tzinfo=zone)
+        next_day_start = datetime.combine(
+            event_day + timedelta(days=1), time.min
+        ).replace(tzinfo=zone)
+        start_utc = day_start.astimezone(timezone.utc)
+        end_utc = next_day_start.astimezone(timezone.utc)
+
+        with get_conn() as conn:
+            conn.execute("set transaction isolation level repeatable read read only")
+            accepted = conn.execute(
+                """
+                select 1
+                from witness_access
+                where owner_id = %s and witness_id = %s and status = 'accepted'
+                """,
+                (owner_id, user_id),
+            ).fetchone()
+            if accepted is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Accepted witness relationship not found.",
+                )
+
+            rows = conn.execute(
+                """
+                with accepted_access as (
+                    select owner_id
+                    from witness_access
+                    where owner_id = %s and witness_id = %s and status = 'accepted'
+                ),
+                owner_events as (
+                    select event.event_id, event.priority_score, event.completion_status,
+                           event.start_utc, event.all_day, false as imported
+                    from accepted_access access
+                    join calendars calendar on calendar.user_id = access.owner_id
+                    join calendar_events event
+                      on event.user_id = calendar.user_id
+                     and event.calendar_id = calendar.calendar_id
+                    where event.trashed_at is null
+
+                    union all
+
+                    select event.event_id, null::integer, null::text,
+                           event.start_utc, event.all_day, true as imported
+                    from accepted_access access
+                    join imported_calendar_sources source on source.user_id = access.owner_id
+                    join imported_events event on event.source_id = source.calendar_id
+                    where event.trashed_at is null
+                )
+                select event_id, priority_score, completion_status
+                from owner_events
+                where (
+                    (imported and all_day
+                     and (start_utc at time zone 'UTC')::date = %s)
+                    or (
+                        not (imported and all_day)
+                        and start_utc >= %s
+                        and start_utc < %s
+                    )
+                )
+                order by priority_score desc nulls last, event_id
+                """,
+                (owner_id, user_id, event_day, start_utc, end_utc),
+            ).fetchall()
+        return [
+            {
+                "event_id": str(event_id),
+                "priority_score": priority_score,
+                "completion_status": completion_status,
+            }
+            for event_id, priority_score, completion_status in rows
+        ]
 
     @router.get("/api/witnesses")
     def list_witnesses(user_id: UUID = Depends(authenticated_user)):
