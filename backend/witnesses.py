@@ -167,7 +167,7 @@ def send_nudge_email(
     message["To"] = recipient
     message["Subject"] = "MyTime task reminder"
     message.set_content(
-        f"{witness_name} is reminding you about {task_title} which is on {event_date}."
+        f"{witness_name} is reminding you about {task_title} which starts on {event_date}."
     )
     context = ssl.create_default_context()
     if settings.use_ssl:

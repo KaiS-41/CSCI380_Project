@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>AI Chat · MyTime</title>
+        <script src="theme.js"></script>
         <link rel="stylesheet" href="styles.css">
     </head>
     <body data-auth-required="true">
@@ -59,7 +60,7 @@
                                 <button id="clear-chat" type="button" class="button" disabled>Clear chat</button>
                             </div>
                             <div class="row input-action">
-                                <input id="chat-input" type="text" aria-label="Type a message" placeholder="Type a message" maxlength="4000" required>
+                                <input id="chat-input" type="text" autocomplete="off" aria-label="Type a message" placeholder="Type a message" maxlength="4000" required>
                                 <button id="chat-send" type="submit" class="button primary" disabled>Send</button>
                             </div>
                         </form>

@@ -15,12 +15,16 @@ const selectedEventName = document.getElementById("selected-event-name");
 const selectedEventTime = document.getElementById("selected-event-time");
 const selectedEventLocation = document.getElementById("selected-event-location");
 const selectedEventCalendar = document.getElementById("selected-event-calendar");
+const eventNotify = document.getElementById("event-notify");
+const reminderNote = document.getElementById("reminder-note");
+const eventSaveError = document.getElementById("event-save-error");
+const calendarReminder = document.getElementById("calendar-reminder");
+const savingEvents = new Set();
 
 const trashEventButton = document.getElementById("trash-event");
 const trashEventStatus = document.getElementById("trash-event-status");
 const eventCompletion = document.getElementById("event-completion");
 const eventCompletionStatus = document.getElementById("event-completion-status");
-const eventCompletionNote = document.getElementById("event-completion-note");
 const eventPriorityScore = document.getElementById("event-priority-score");
 const saveEventPriorityButton = document.getElementById("save-event-priority");
 const eventPriorityStatus = document.getElementById("event-priority-status");
@@ -38,6 +42,7 @@ const savingEventPriority = new Set();
 
 // stores the events and changes based on view init.
 let calendarEvents = [];
+let eventsLoaded = false;
 let selectedEvent = null;
 let currentView = "week";
 let selectedDate = new Date();
@@ -125,10 +130,14 @@ function formatEventTime(event) {
         .format(new Date(event.start));
 }
 
-function formatSelectedEventTime(event) {
-    const start = event.all_day && event.imported
+function eventStart(event) {
+    return event.all_day && event.imported
         ? new Date(`${eventDateKey(event)}T00:00:00`)
         : new Date(event.start);
+}
+
+function formatSelectedEventTime(event) {
+    const start = eventStart(event);
     const date = new Intl.DateTimeFormat(undefined, {
         weekday: "short",
         month: "short",
@@ -154,12 +163,12 @@ function formatSelectedEventTime(event) {
 }
 
 function renderSelectedEvent() {
+    eventSaveError.hidden = true;
     const isSelected = selectedEvent !== null;
     selectedEventEmpty.hidden = isSelected;
     selectedEventDetails.hidden = !isSelected;
     if (!isSelected) {
         eventCompletionStatus.hidden = true;
-        eventCompletionNote.hidden = true;
         eventPriorityStatus.hidden = true;
         return;
     }
@@ -171,12 +180,82 @@ function renderSelectedEvent() {
     selectedEventLocation.hidden = !selectedEvent.location;
     eventCompletion.checked = selectedEvent.completion_status === "completed";
     eventCompletion.disabled = savingEventCompletion.has(selectedEvent.event_id);
-    eventCompletionNote.hidden = !selectedEvent.imported;
+    eventNotify.disabled = savingEvents.has(selectedEvent);
+    eventNotify.value = selectedEvent.reminder_minutes ?? "";
+    reminderNote.hidden = selectedEvent.reminder_minutes == null;
+    reminderNote.textContent = eventCompletion.checked ? "Reminders pause while marked Done."
+        : reminderTime(selectedEvent) <= Date.now() ? "This reminder time has passed."
+        : "Keep this calendar open for reminders.";
     eventPriorityScore.value = selectedEvent.priority_score ?? "";
     eventPriorityScore.disabled = savingEventPriority.has(selectedEvent.event_id);
     saveEventPriorityButton.disabled = savingEventPriority.has(selectedEvent.event_id);
     renderEventLabels(selectedEvent);
 }
+
+async function saveEventChange(change) {
+    const event = selectedEvent;
+    if (!event || savingEvents.has(event)) return;
+    savingEvents.add(event);
+    eventNotify.disabled = true;
+    eventSaveError.hidden = true;
+    let failed = false;
+    try {
+        const response = await mytimeAuth.apiFetch(`/api/events/${encodeURIComponent(event.event_id)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(change),
+        });
+        if (!response.ok) throw new Error();
+        Object.assign(event, change);
+    } catch {
+        failed = true;
+    } finally {
+        savingEvents.delete(event);
+        renderCalendar();
+        if (failed && selectedEvent === event) {
+            eventSaveError.textContent = "Could not save this change. Please try again.";
+            eventSaveError.hidden = false;
+        }
+    }
+}
+
+eventNotify.addEventListener("change", () => {
+    const minutes = eventNotify.value === "off" ? null : Number(eventNotify.value);
+    if (minutes != null && window.Notification?.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+    }
+    return saveEventChange({ reminder_minutes: minutes });
+});
+
+function reminderTime(event) {
+    return eventStart(event).getTime() - event.reminder_minutes * 60000;
+}
+
+let lastReminderCheck = Date.now();
+function checkReminders() {
+    const now = Date.now();
+    const due = calendarEvents.filter(event => {
+        if (event.reminder_minutes == null || event.completion_status === "completed") return false;
+        const time = reminderTime(event);
+        return lastReminderCheck < time && time <= now;
+    });
+    lastReminderCheck = now;
+    if (!due.length) return;
+    const message = due.map(event => `${event.title} · ${formatSelectedEventTime(event)}`).join(" / ");
+    calendarReminder.textContent = `Reminder: ${message}`;
+    calendarReminder.hidden = false;
+    setTimeout(() => {
+        if (calendarReminder.textContent === `Reminder: ${message}`) calendarReminder.hidden = true;
+    }, 60000);
+    if (window.Notification?.permission === "granted") {
+        try {
+            new Notification("MyTime reminder", { body: message });
+        } catch {
+            // Some mobile browsers only support notifications through a service worker.
+        }
+    }
+}
+setInterval(checkReminders, 15000);
 
 function labelCheckbox(label, checked) {
     const row = document.createElement("label");
@@ -415,6 +494,24 @@ function populateCalendarFilter(calendars) {
     calendarFilterOptions.replaceChildren(...(options.length ? options : ["No calendars"]));
 }
 
+function renderWeeklyProgress(eventsByDate) {
+    if (!eventsLoaded) return;
+    const monday = startOfWeek(selectedEvent ? eventStart(selectedEvent) : selectedDate);
+    const dates = Array.from({ length: 7 }, (_, offset) => addDays(monday, offset));
+    const tasks = dates.flatMap(date => eventsByDate.get(dateKey(date)) || []);
+    const done = tasks.filter(event => event.completion_status === "completed").length;
+    const percent = tasks.length ? Math.round(done * 100 / tasks.length) : 0;
+    document.getElementById("weekly-count").textContent =
+        `${done} of ${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} done`;
+    document.getElementById("weekly-period").textContent =
+        dateKey(monday) === dateKey(startOfWeek(new Date())) ? "This week"
+        : `Week of ${monday.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+    const meter = document.getElementById("weekly-progress");
+    meter.max = tasks.length || 1;
+    meter.value = done;
+    meter.textContent = document.getElementById("weekly-percent").textContent = `${percent}%`;
+}
+
 function renderCalendar() {
     const dates = getVisibleDates();
     const eventsByDate = new Map();
@@ -439,6 +536,7 @@ function renderCalendar() {
         }
         eventsByDate.get(key).push(event);
     }
+    renderWeeklyProgress(eventsByDate);
     calendarPeriod.textContent = formatPeriod(dates);
     const grid = document.createElement("div");
     grid.className = `week ${currentView}-view`;
@@ -513,6 +611,7 @@ viewButtons.forEach((button) => {
         currentView = button.dataset.calendarView;
         viewButtons.forEach((viewButton) => {
             const isSelected = viewButton === button;
+            viewButton.setAttribute("aria-pressed", String(isSelected));
             viewButton.classList.toggle("chosen", isSelected);
         });
         previousButton.setAttribute("aria-label", `Previous ${currentView}`);
@@ -584,8 +683,10 @@ async function loadCalendarEvents() {
         }
         calendarEvents = events;
         populateCalendarFilter(calendars);
+        eventsLoaded = true;
         renderCalendar();
     } catch (error) {
+        document.getElementById("weekly-period").textContent = "Could not load tasks";
         calendarFilterOptions.textContent = "Could not load calendars";
         calendarStatus.textContent = error instanceof Error
             ? `Could not load events: ${error.message}`
