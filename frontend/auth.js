@@ -31,6 +31,29 @@ const mytimeAuth = (() => {
         location.replace(`/account.html?${params}`);
     }
 
+    async function mfaRequest(client, path, body) {
+        const { data, error } = await client.auth.getSession();
+        if (error) {
+            throw error;
+        }
+        if (!data.session) {
+            throw new Error("Please sign in again.");
+        }
+        const response = await fetch(`/api/mfa/${path}`, {
+            method: body === undefined ? "GET" : "POST",
+            headers: {
+                "Authorization": `Bearer ${data.session.access_token}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(typeof result.detail === "string" ? result.detail : "Could not complete verification.");
+        }
+        return result;
+    }
+
     async function initializePage() {
         if (document.body.dataset.authRequired !== "true") {
             return null;
@@ -51,7 +74,7 @@ const mytimeAuth = (() => {
         if (assuranceError) {
             throw assuranceError;
         }
-        if (assurance.currentLevel !== "aal2") {
+        if (assurance.currentLevel !== "aal2" && !(await mfaRequest(client, "status")).verified) {
             redirectToLogin(true);
             return null;
         }
@@ -96,6 +119,7 @@ const mytimeAuth = (() => {
     return {
         ready,
         getClient,
+        mfaRequest,
         async apiFetch(path, options = {}) {
             await ready;
             const client = await getClient();
