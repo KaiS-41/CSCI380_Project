@@ -21,6 +21,9 @@ const trashEventStatus = document.getElementById("trash-event-status");
 const eventCompletion = document.getElementById("event-completion");
 const eventCompletionStatus = document.getElementById("event-completion-status");
 const eventCompletionNote = document.getElementById("event-completion-note");
+const eventPriorityScore = document.getElementById("event-priority-score");
+const saveEventPriorityButton = document.getElementById("save-event-priority");
+const eventPriorityStatus = document.getElementById("event-priority-status");
 const calendarLabelList = document.getElementById("calendar-label-list");
 const calendarLabelStatus = document.getElementById("calendar-label-status");
 const eventLabelPicker = document.getElementById("event-label-picker");
@@ -31,6 +34,7 @@ let eventLabels = new Map();
 const hiddenLabelIds = new Set();
 const savingEventLabels = new Set();
 const savingEventCompletion = new Set();
+const savingEventPriority = new Set();
 
 // stores the events and changes based on view init.
 let calendarEvents = [];
@@ -156,6 +160,7 @@ function renderSelectedEvent() {
     if (!isSelected) {
         eventCompletionStatus.hidden = true;
         eventCompletionNote.hidden = true;
+        eventPriorityStatus.hidden = true;
         return;
     }
 
@@ -167,6 +172,9 @@ function renderSelectedEvent() {
     eventCompletion.checked = selectedEvent.completion_status === "completed";
     eventCompletion.disabled = savingEventCompletion.has(selectedEvent.event_id);
     eventCompletionNote.hidden = !selectedEvent.imported;
+    eventPriorityScore.value = selectedEvent.priority_score ?? "";
+    eventPriorityScore.disabled = savingEventPriority.has(selectedEvent.event_id);
+    saveEventPriorityButton.disabled = savingEventPriority.has(selectedEvent.event_id);
     renderEventLabels(selectedEvent);
 }
 
@@ -227,6 +235,53 @@ eventLabelOptions.addEventListener("change", async () => {
         }
     } finally {
         savingEventLabels.delete(event.event_id);
+        renderCalendar();
+    }
+});
+
+saveEventPriorityButton.addEventListener("click", async () => {
+    const event = selectedEvent;
+    if (!event || savingEventPriority.has(event.event_id)) {
+        return;
+    }
+
+    const value = eventPriorityScore.value.trim();
+    const priorityScore = value === "" ? null : Number(value);
+    if (priorityScore !== null && (!Number.isInteger(priorityScore) || priorityScore < 0)) {
+        eventPriorityStatus.textContent = "Enter a whole number of 0 or greater.";
+        eventPriorityStatus.hidden = false;
+        return;
+    }
+
+    savingEventPriority.add(event.event_id);
+    eventPriorityScore.disabled = true;
+    saveEventPriorityButton.disabled = true;
+    eventPriorityStatus.hidden = true;
+    try {
+        const response = await mytimeAuth.apiFetch(
+            `/api/events/${encodeURIComponent(event.event_id)}/priority`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ priority_score: priorityScore }),
+            },
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not save the priority score.");
+        }
+        event.priority_score = data.priority_score;
+        if (selectedEvent === event) {
+            eventPriorityStatus.textContent = "Priority score saved.";
+            eventPriorityStatus.hidden = false;
+        }
+    } catch (error) {
+        if (selectedEvent === event) {
+            eventPriorityStatus.textContent = error.message;
+            eventPriorityStatus.hidden = false;
+        }
+    } finally {
+        savingEventPriority.delete(event.event_id);
         renderCalendar();
     }
 });
@@ -308,6 +363,7 @@ function makeEventElement(event) {
     item.addEventListener("click", () => {
         eventLabelStatus.hidden = true;
         eventCompletionStatus.hidden = true;
+        eventPriorityStatus.hidden = true;
         selectedEvent = event;
         renderCalendar();
     });
@@ -316,6 +372,7 @@ function makeEventElement(event) {
             keyboardEvent.preventDefault();
             eventLabelStatus.hidden = true;
             eventCompletionStatus.hidden = true;
+            eventPriorityStatus.hidden = true;
             selectedEvent = event;
             renderCalendar();
         }
