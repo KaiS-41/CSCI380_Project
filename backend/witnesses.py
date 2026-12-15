@@ -140,13 +140,35 @@ def send_invitation_response_email(
         f"{witness_name} {response_text} your invitation to be a witness.\n"
         f"View your witnesses: {witnesses_url}\n"
     )
-    message.add_alternative(
-        f"<p>{html.escape(witness_name)} {response_text} your invitation to be a witness.</p>"
-        f'<p><a href="{html.escape(witnesses_url, quote=True)}">'
-        "View your witnesses</a></p>",
-        subtype="html",
-    )
 
+    context = ssl.create_default_context()
+    if settings.use_ssl:
+        with smtplib.SMTP_SSL(
+            settings.host, settings.port, timeout=15, context=context
+        ) as server:
+            _send_message(server, settings, message)
+    else:
+        with smtplib.SMTP(settings.host, settings.port, timeout=15) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            _send_message(server, settings, message)
+
+
+def send_nudge_email(
+    settings: SMTPSettings,
+    recipient: str,
+    witness_name: str,
+    task_title: str,
+    event_date: date,
+) -> None:
+    message = EmailMessage()
+    message["From"] = settings.sender
+    message["To"] = recipient
+    message["Subject"] = "MyTime task reminder"
+    message.set_content(
+        f"{witness_name} is reminding you about {task_title} which is on {event_date}."
+    )
     context = ssl.create_default_context()
     if settings.use_ssl:
         with smtplib.SMTP_SSL(
@@ -233,7 +255,7 @@ def witnesses_router(authenticated_user) -> APIRouter:
                     join imported_events event on event.source_id = source.calendar_id
                     where event.trashed_at is null
                 )
-                select event_id, priority_score, completion_status
+                select event_id, priority_score, completion_status, start_utc
                 from owner_events
                 where (
                     (imported and all_day
@@ -253,9 +275,75 @@ def witnesses_router(authenticated_user) -> APIRouter:
                 "event_id": str(event_id),
                 "priority_score": priority_score,
                 "completion_status": completion_status,
+                "start_utc": start_utc.isoformat(),
             }
-            for event_id, priority_score, completion_status in rows
+            for event_id, priority_score, completion_status, start_utc in rows
         ]
+
+    @router.post("/api/witnesses/{owner_id}/tasks/{event_id}/nudge")
+    def nudge_owner(
+        owner_id: UUID,
+        event_id: UUID,
+        user_id: UUID = Depends(authenticated_user),
+    ):
+        with get_conn() as conn:
+            task = conn.execute(
+                """
+                select owner_account.email,
+                       coalesce(nullif(witness.raw_user_meta_data->>'username', ''), witness.email),
+                       task.title,
+                       task.event_date
+                from witness_access access
+                join auth.users owner_account on owner_account.id = access.owner_id
+                join auth.users witness on witness.id = access.witness_id
+                join lateral (
+                    select event.title,
+                           (event.start_utc at time zone 'UTC')::date as event_date
+                    from calendar_events event
+                    where event.event_id = %s
+                      and event.user_id = access.owner_id
+                      and event.trashed_at is null
+
+                    union all
+
+                    select event.title,
+                           (event.start_utc at time zone 'UTC')::date as event_date
+                    from imported_events event
+                    join imported_calendar_sources source
+                      on source.calendar_id = event.source_id
+                    where event.event_id = %s
+                      and source.user_id = access.owner_id
+                      and event.trashed_at is null
+                ) task on true
+                where access.owner_id = %s
+                  and access.witness_id = %s
+                  and access.status = 'accepted'
+                """,
+                (event_id, event_id, owner_id, user_id),
+            ).fetchone()
+            if task is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Accepted witness relationship or event not found.",
+                )
+            recipient_email, witness_name, task_title, event_date = task
+            if not recipient_email:
+                raise HTTPException(
+                    status_code=409,
+                    detail="The event owner does not have an email address.",
+                )
+            settings = smtp_settings()
+
+        try:
+            send_nudge_email(
+                settings, recipient_email, witness_name, task_title, event_date
+            )
+        except (OSError, smtplib.SMTPException) as error:
+            raise HTTPException(
+                status_code=502,
+                detail="The reminder email could not be sent.",
+            ) from error
+        return {"sent": True}
 
     @router.get("/api/witnesses")
     def list_witnesses(user_id: UUID = Depends(authenticated_user)):
