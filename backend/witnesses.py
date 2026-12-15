@@ -226,7 +226,7 @@ def witnesses_router(authenticated_user) -> APIRouter:
 
                     union all
                     
-                    select event.event_id, null::integer, event.completion_status,
+                    select event.event_id, event.priority_score, event.completion_status,
                            event.start_utc, event.all_day, true as imported
                     from accepted_access access
                     join imported_calendar_sources source on source.user_id = access.owner_id
