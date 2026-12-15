@@ -1,11 +1,30 @@
+:root {
+  color-scheme: light;
+  --background: #fff;
+  --ink: #191818;
+  --muted: #53535a;
+  --field-border: #b8b9bc;
+  --accent: #191818;
+  background: var(--background);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #171923;
+  --ink: #f1f0fa;
+  --muted: #b9bbd1;
+  --field-border: #676b87;
+  --accent: #ae9dff;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  background: white;
-  color: #191818;
+  background: var(--background);
+  color: var(--ink);
   font-family: Arial, sans-serif;
   font-size: 17px;
 }
@@ -16,7 +35,7 @@ header {
   gap: 14px;
   padding: 10px 24px;
   border-bottom: 1px solid #dbdcdd;
-  color: #53535a;
+  color: var(--muted);
 }
 
 header label {
@@ -32,7 +51,7 @@ header h3 {
 
 select {
   font-size: 17px;
-  border: 1px solid #b8b9bc;
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 6px 10px;
 }
@@ -54,7 +73,7 @@ main {
 .step {
   margin: 0 0 18px;
   font-size: 16px;
-  color: #53535a;
+  color: var(--muted);
 }
 
 h1 {
@@ -72,7 +91,7 @@ label {
   width: 100%;
   height: 70px;
   font-size: 17px;
-  border: 1px solid #b8b9bc;
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 0 16px;
   margin-bottom: 24px;
@@ -84,7 +103,7 @@ label {
 }
 
 a {
-  color: #191818;
+  color: var(--ink);
 }
 
 .primary {
@@ -92,8 +111,8 @@ a {
   height: 66px;
   font-size: 17px;
   font-weight: bold;
-  color: white;
-  background: #191818;
+  color: var(--background);
+  background: var(--accent);
   border: none;
   border-radius: 8px;
 }
@@ -102,7 +121,7 @@ a {
   margin-top: 34px;
   padding-top: 24px;
   border-top: 1px solid #e3e4e6;
-  color: #53535a;
+  color: var(--muted);
 }
 
 fieldset {
@@ -143,7 +162,7 @@ legend {
 .meta {
   display: flex;
   justify-content: space-between;
-  color: #53535a;
+  color: var(--muted);
   margin-bottom: 18px;
 }
 
@@ -164,6 +183,9 @@ legend {
   background: #fff0f0;
   color: #ca1919;
 }
+
+#totp-setup-qr { background: white; }
+#totp-setup-secret { display: block; overflow-wrap: anywhere; padding: 12px; background: #f3f4f6; }
 
 button:disabled {
   opacity: 0.6;
@@ -197,3 +219,10 @@ button:disabled {
 #send-email-code:disabled {
   cursor: wait;
 }
+:root[data-theme="dark"] header { border-bottom-color: #393c52; }
+:root[data-theme="dark"] .card { border-color: #393c52; }
+:root[data-theme="dark"] .foot { border-top-color: #393c52; }
+:root[data-theme="dark"] .opt input { accent-color: #ae9dff; }
+:root[data-theme="dark"] .auth-status { background: #273754; color: #c8dbff; }
+:root[data-theme="dark"] .auth-status.error { background: #402733; color: #ffb4c4; }
+:root[data-theme="dark"] #totp-setup-secret { background: #2b2e43; }

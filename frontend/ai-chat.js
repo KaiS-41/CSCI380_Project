@@ -206,6 +206,18 @@ undoButton.addEventListener("click", () => {
     statusText.textContent = "";
 });
 
+// Calendar and extension shortcuts open this page with a prompt ready to review and send.
+function fillPromptFromLink() {
+    const params = new URLSearchParams(location.search);
+    const prompt = params.get("prompt");
+    if (!prompt) return;
+    params.delete("prompt");
+    const rest = params.toString();
+    history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+    if (!input.value) input.value = prompt.slice(0, 4000);
+    input.focus();
+}
+
 mytimeAuth.ready.then((session) => {
     if (!session) return;
     storageKey = `mytime-chat:${session.user.id}`;
@@ -218,4 +230,5 @@ mytimeAuth.ready.then((session) => {
     messages.forEach(appendMessage);
     renderPreview();
     refreshControls();
+    fillPromptFromLink();
 });

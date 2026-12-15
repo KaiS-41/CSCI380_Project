@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Calendar · MyTime</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-auth-required="true">
@@ -32,8 +33,9 @@
               Loading calendars...
             </div>
           </details>
-          <button type="button" aria-disabled="true" class="button">Save to Google Calendar</button>
-          <a href="ai-chat.html" class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate schedule</a>
+          <!-- <button type="button" aria-disabled="true" class="button">Save to Google Calendar</button> -->
+          <a href="ai-chat.html?prompt=Plan%20my%20day%20for%20today.%20Keep%20my%20existing%20events%20where%20they%20are%20and%20fit%20in%20time%20for%20my%20goals."
+             class="button primary"><span class="icon icon-spark" aria-hidden="true"></span>Generate my day</a>
         </div>
       </div>
       <div class="calendar-layout">
@@ -51,6 +53,7 @@
             </div>
           </div>
           <p id="calendar-status" class="calendar-status" role="status" aria-live="polite">Loading events...</p>
+          <p id="calendar-reminder" role="alert" hidden></p>
           <div id="calendar-days" class="calendar-scroll" role="region" aria-label="Calendar days" tabindex="0"></div>
         </section>
         <aside class="calendar-sidebar">
@@ -70,10 +73,22 @@
               </fieldset>
               <p id="event-label-status" role="status" hidden></p>
               <div class="row two">
-                <label class="check"><input type="checkbox" disabled>Done</label>
-                <button type="button" aria-disabled="true" class="button">Notify ⌄</button>
+                <label class="check"><input id="event-done" type="checkbox">Done</label>
+                <select id="event-notify" class="button" aria-label="Notify before event" aria-describedby="reminder-note">
+                  <option value="" hidden>Notify</option>
+                  <option value="off">Off</option>
+                  <option value="0">At start</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                  <option value="1440">1 day</option>
+                </select>
               </div>
-              <button id="trash-event" type="button" aria-disabled="true" class="button full danger">
+              <small id="reminder-note" class="muted" hidden></small>
+              <p id="event-save-error" role="alert" hidden></p>
+              <button id="trash-event" type="button" class="button full danger">
                 <span  class="icon icon-trash" aria-hidden="true"></span>Move to trash bin</button>
             </div>
           </section>
@@ -88,8 +103,8 @@
           </div>
         </aside>
         <section class="panel progress-strip" aria-label="Weekly progress">
-          <div class="progress-text"><strong>6 of 10 tasks done</strong><small>This week</small></div>
-          <div class="progress-meter"><progress value="6" max="10" aria-label="Weekly tasks completed">60%</progress><span>60%</span></div>
+          <div class="progress-text" aria-live="polite"><strong id="weekly-count">Weekly progress</strong><small id="weekly-period">Loading tasks…</small></div>
+          <div class="progress-meter"><progress id="weekly-progress" value="0" max="1" aria-labelledby="weekly-count weekly-period"></progress><span id="weekly-percent">—</span></div>
           <a href="ai-chat.html" class="button tint"><span class="icon icon-spark" aria-hidden="true"></span>Edit schedule with AI</a>
         </section>
       </div>
@@ -97,6 +112,6 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="auth.js"></script>
-  <script src="calendar.js"></script>
+  <script src="calendar.js?v=2"></script>
 </body>
 </html>

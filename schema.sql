@@ -51,8 +51,7 @@ create table if not exists calendar_events (
   all_day boolean not null default false,
   location text,
   priority_score integer check (priority_score >= 0),
-  completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed')),
+  completion_status text not null default 'not done',
   trashed_at timestamptz,
   foreign key (user_id, calendar_id)
     references calendars(user_id, calendar_id) on delete cascade,
@@ -61,6 +60,27 @@ create table if not exists calendar_events (
 
 create index if not exists calendar_events_owner_calendar_start_idx
   on calendar_events (user_id, calendar_id, start_utc);
+
+alter table imported_events
+  add column if not exists completion_status text not null default 'not done'
+    check (completion_status in ('not done', 'done')),
+  add column if not exists reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+
+-- Convert the original three statuses atomically on existing installations.
+do $$
+begin
+  alter table calendar_events
+    drop constraint if exists calendar_events_completion_status_check,
+    alter column completion_status set default 'not done',
+    add column if not exists reminder_minutes integer
+      check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+  update calendar_events
+    set completion_status = case when completion_status = 'completed' then 'done' else 'not done' end
+    where completion_status in ('pending', 'in_progress', 'completed');
+  alter table calendar_events add constraint calendar_events_completion_status_check
+    check (completion_status in ('not done', 'done'));
+end $$;
 
 create table if not exists witness_access (
   owner_id uuid not null references auth.users(id) on delete cascade,
