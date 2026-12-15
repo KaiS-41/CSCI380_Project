@@ -31,7 +31,10 @@ create table if not exists imported_events (
 alter table imported_events
   add column if not exists priority_score integer check (priority_score >= 0),
   add column if not exists completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed'));
+    check (completion_status in ('pending', 'in_progress', 'completed')),
+  add column if not exists reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+
 
 -- Below commands and reasons:
 -- Blocks Supabase's REST API from reading tables for privacy concerns
@@ -61,6 +64,8 @@ create table if not exists calendar_events (
   priority_score integer check (priority_score >= 0),
   completion_status text not null default 'pending'
     check (completion_status in ('pending', 'in_progress', 'completed')),
+  reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440)),
   trashed_at timestamptz,
   foreign key (user_id, calendar_id)
     references calendars(user_id, calendar_id) on delete cascade,
@@ -69,6 +74,40 @@ create table if not exists calendar_events (
 
 create index if not exists calendar_events_owner_calendar_start_idx
   on calendar_events (user_id, calendar_id, start_utc);
+  
+-- Changed entirely
+alter table imported_events
+  drop constraint if exists imported_events_completion_status_check;
+alter table calendar_events
+  drop constraint if exists calendar_events_completion_status_check;
+alter table imported_events
+  add column if not exists reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+alter table calendar_events
+  add column if not exists reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+update imported_events
+  set completion_status = case completion_status
+    when 'done' then 'completed'
+    when 'not done' then 'pending'
+    else completion_status
+  end
+  where completion_status in ('not done', 'done');
+update calendar_events
+  set completion_status = case completion_status
+    when 'done' then 'completed'
+    when 'not done' then 'pending'
+    else completion_status
+  end
+  where completion_status in ('not done', 'done');
+alter table imported_events alter column completion_status set default 'pending';
+alter table calendar_events alter column completion_status set default 'pending';
+alter table imported_events
+  add constraint imported_events_completion_status_check
+  check (completion_status in ('pending', 'in_progress', 'completed'));
+alter table calendar_events
+  add constraint calendar_events_completion_status_check
+  check (completion_status in ('pending', 'in_progress', 'completed'));
 
 create table if not exists witness_access (
   owner_id uuid not null references auth.users(id) on delete cascade,

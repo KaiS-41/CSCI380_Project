@@ -233,9 +233,8 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
                  )
             select visible.source_id, visible.event_id, visible.title, visible.start,
                    visible."end", visible.all_day, visible.location, visible.calendar,
-                   visible.imported_at, visible.imported,
-                   case when visible.imported then imported_event.completion_status
-                        else app_event.completion_status end as completion_status,
+                   visible.imported_at, visible.imported, visible.completion_status,
+                   visible.reminder_minutes,
                    case when visible.imported then imported_event.priority_score
                         else app_event.priority_score end as priority_score
             from visible
@@ -251,6 +250,34 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
             """,
             (user_id, user_id, include_personal, user_id),
         ).fetchall()
+
+
+class EventReminder(BaseModel, extra="forbid"):
+    reminder_minutes: Literal[0, 10, 15, 30, 60, 120, 1440] | None
+
+
+@app.patch("/api/events/{event_id}", status_code=204)
+def update_event(
+    event_id: UUID, change: EventReminder, user_id: UUID = Depends(authenticated_user)
+):
+    assignment, value = "reminder_minutes = %s", change.reminder_minutes
+    with get_conn() as conn:
+        params = (value, event_id, user_id)
+        result = conn.execute(
+            f"""update imported_events e set {assignment}
+                from imported_calendar_sources s
+                where e.event_id = %s and s.user_id = %s
+                  and s.calendar_id = e.source_id and e.trashed_at is null""",
+            params,
+        )
+        if not result.rowcount:
+            result = conn.execute(
+                f"""update calendar_events set {assignment}
+                    where event_id = %s and user_id = %s and trashed_at is null""",
+                params,
+            )
+        if not result.rowcount:
+            raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
 
 
 @app.get("/api/calendar-labels")
