@@ -8,7 +8,17 @@ const recoveryRequestedInitially = initialUrl.hash === "#reset"
     || initialUrl.searchParams.get("type") === "recovery"
     || initialUrl.searchParams.has("code")
     || initialResetMode;
+const mfaCard = document.getElementById("2fa");
+const methodPicker = mfaCard.querySelector("fieldset");
+const codeInput = document.getElementById("code");
+const verifyButton = mfaCard.querySelector("button.primary");
+const emailButton = document.getElementById("send-email-code");
 let activeFactorId = null;
+let pendingEnrollment = null;
+let emailAvailable = false;
+let emailSent = false;
+let selectedMethod = "totp";
+let mfaBusy = false;
 
 function showAuthStatus(message, isError = false) {
     authStatus.textContent = message;
@@ -52,7 +62,6 @@ async function getTotpFactors(client) {
 function showTotpSetup(factor) {
     const card = document.getElementById("2fa");
     const title = card.querySelector("h1");
-    const fieldset = card.querySelector("fieldset");
     const codeLabel = card.querySelector('label[for="code"]');
     const codeInput = document.getElementById("code");
     const verifyButton = card.querySelector("button.primary");
@@ -90,7 +99,6 @@ function showTotpSetup(factor) {
     document.getElementById("totp-setup-secret").textContent = factor.totp.secret;
 
     title.textContent = "Set up an authenticator app";
-    fieldset.hidden = true;
     setupDetails.hidden = false;
     codeLabel.textContent = "6-digit setup code";
     verifyButton.textContent = "Verify and enable";
@@ -101,55 +109,71 @@ function showTotpSetup(factor) {
     showAuthStatus("Two-factor authentication is required before accessing your MyTime data.");
 }
 
-function showTotpChallenge() {
-    const card = document.getElementById("2fa");
-    const labels = card.querySelectorAll("fieldset label");
-    const authenticatorLabel = [...labels].find((label) => label.textContent.includes("Authenticator app"));
-    if (!authenticatorLabel) {
-        throw new Error("The authenticator option is missing from the login screen.");
-    }
-    labels.forEach((label) => {
-        if (label !== authenticatorLabel) {
-            label.hidden = true;
-        }
-    });
-    authenticatorLabel.querySelector("input").checked = true;
-    card.querySelector("fieldset").disabled = true;
-    card.querySelector("fieldset").hidden = false;
-    card.querySelector("h1").textContent = "Enter your code";
-    card.querySelector('label[for="code"]').textContent = "6-digit code";
-    card.querySelector("button.primary").textContent = "Verify";
-    card.querySelector(".back").hidden = false;
+function updateMfaControls() {
+    methodPicker.disabled = mfaBusy || !emailAvailable;
+    emailButton.hidden = selectedMethod !== "email";
+    emailButton.disabled = mfaBusy;
+    codeInput.disabled = mfaBusy || (selectedMethod === "email" ? !emailSent : !activeFactorId);
+    verifyButton.disabled = codeInput.disabled;
+}
+
+async function chooseMethod(method, client) {
+    selectedMethod = method;
+    methodPicker.hidden = !emailAvailable && !activeFactorId;
+    methodPicker.querySelector('[value="email"]').disabled = !emailAvailable;
+    methodPicker.querySelector(`[value="${method}"]`).checked = true;
+    codeInput.value = "";
     const setupDetails = document.getElementById("totp-setup-details");
     if (setupDetails) {
         setupDetails.hidden = true;
     }
-    document.getElementById("code").disabled = false;
-    card.querySelector("button.primary").disabled = false;
-    document.getElementById("code").value = "";
     location.hash = "2fa";
-    showAuthStatus("Open your authenticator app and enter the current 6-digit code.");
+
+    if (method === "totp") {
+        if (!activeFactorId) {
+            await enrollTotp(client);
+        }
+        if (pendingEnrollment) {
+            showTotpSetup(pendingEnrollment);
+            return;
+        }
+    }
+
+    mfaCard.querySelector("h1").textContent = "Enter your code";
+    mfaCard.querySelector('label[for="code"]').textContent = "6-digit code";
+    verifyButton.textContent = "Verify";
+    showAuthStatus(method === "email"
+        ? "Send a code to the confirmed email address on your account."
+        : "Open your authenticator app and enter the current 6-digit code.");
 }
 
 async function routeAuthenticatedSession(client) {
-    const { data: assurance, error: assuranceError } =
-        await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError) {
-        throw assuranceError;
+    const { data: assurance, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) {
+        throw error;
     }
     if (assurance.currentLevel === "aal2") {
         redirectAfterSignIn();
         return;
     }
 
-    const factors = await getTotpFactors(client);
-    const verifiedFactor = factors.find((factor) => factor.status === "verified");
-    if (verifiedFactor) {
-        activeFactorId = verifiedFactor.id;
-        showTotpChallenge();
+    const status = await window.mytimeAuth.mfaRequest(client, "status");
+    if (status.verified) {
+        redirectAfterSignIn();
         return;
     }
+    emailAvailable = status.email_available;
+    emailSent = false;
+    emailButton.textContent = "Send email code";
+    pendingEnrollment = null;
+    const factors = await getTotpFactors(client);
+    activeFactorId = factors.find((factor) => factor.status === "verified")?.id ?? null;
+    await chooseMethod(activeFactorId || !emailAvailable ? "totp" : "email", client);
+    updateMfaControls();
+}
 
+async function enrollTotp(client) {
+    const factors = await getTotpFactors(client);
     for (const factor of factors.filter((item) => item.status === "unverified")) {
         const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
         if (error) {
@@ -164,7 +188,7 @@ async function routeAuthenticatedSession(client) {
         throw enrollError;
     }
     activeFactorId = enrollment.id;
-    showTotpSetup(enrollment);
+    pendingEnrollment = enrollment;
 }
 
 async function verifyTotpCode(code) {
@@ -200,17 +224,50 @@ async function verifyTotpCode(code) {
     redirectAfterSignIn();
 }
 
-document.getElementById("2fa").querySelector("button.primary").addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
+async function runMfaAction(action) {
+    if (mfaBusy) {
+        return;
+    }
+    mfaBusy = true;
+    updateMfaControls();
     showAuthStatus("");
     try {
-        await verifyTotpCode(document.getElementById("code").value.trim());
+        await action();
     } catch (error) {
-        showAuthStatus(error instanceof Error ? error.message : "Could not verify the authenticator code.", true);
+        showAuthStatus(error.message || "Could not complete verification.", true);
     } finally {
-        button.disabled = false;
+        mfaBusy = false;
+        updateMfaControls();
     }
+}
+
+methodPicker.addEventListener("change", (event) => {
+    runMfaAction(async () => chooseMethod(event.target.value, await getClient()));
+});
+
+emailButton.addEventListener("click", () => {
+    runMfaAction(async () => {
+        await window.mytimeAuth.mfaRequest(await getClient(), "email/send", {});
+        emailSent = true;
+        emailButton.textContent = "Resend email code";
+        codeInput.value = "";
+        showAuthStatus("Check your email for a code. It expires in 5 minutes.");
+    });
+});
+
+verifyButton.addEventListener("click", () => {
+    runMfaAction(async () => {
+        const code = codeInput.value.trim();
+        if (selectedMethod === "totp") {
+            await verifyTotpCode(code);
+            return;
+        }
+        if (!/^[0-9]{6}$/.test(code)) {
+            throw new Error("Enter the 6-digit code from your email.");
+        }
+        await window.mytimeAuth.mfaRequest(await getClient(), "email/verify", { code });
+        redirectAfterSignIn();
+    });
 });
 
 document.getElementById("code").addEventListener("keydown", (event) => {

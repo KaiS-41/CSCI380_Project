@@ -108,6 +108,10 @@ def send_invitation_email(
         subtype="html",
     )
 
+    send_smtp_message(settings, message)
+
+
+def send_smtp_message(settings: SMTPSettings, message: EmailMessage) -> None:
     context = ssl.create_default_context()
     if settings.use_ssl:
         with smtplib.SMTP_SSL(

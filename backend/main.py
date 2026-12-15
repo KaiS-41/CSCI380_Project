@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
+from .email_mfa import EmailCode, eligible_email_session, email_verified, send_email_code, verify_email_code
 from .importer import fetch_ics, normalize_url, parse_events
 from .personalization import personalization_router
 from .witnesses import witnesses_router
@@ -42,7 +43,7 @@ def supabase_config():
     return url, anon_key
 
 
-def authenticated_user(authorization: str | None = Header(default=None)) -> UUID:
+def validated_session(authorization: str | None = Header(default=None)) -> tuple[dict, dict]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Please sign in.")
 
@@ -80,16 +81,44 @@ def authenticated_user(authorization: str | None = Header(default=None)) -> UUID
         raise HTTPException(status_code=401, detail="Your session token is invalid.") from error
     if not isinstance(claims, dict):
         raise HTTPException(status_code=401, detail="Your session token is invalid.")
-    if claims.get("aal") != "aal2":
+    try:
+        user = response.json()
+        UUID(user["id"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=401, detail="Supabase returned an invalid user.") from error
+    return claims, user
+
+
+def authenticated_user(session: tuple[dict, dict] = Depends(validated_session)) -> UUID:
+    claims, user = session
+    if claims.get("aal") != "aal2" and not email_verified(claims, user):
         raise HTTPException(
             status_code=403,
             detail="Complete multi-factor authentication to continue.",
         )
 
-    try:
-        return UUID(response.json()["id"])
-    except (KeyError, TypeError, ValueError) as error:
-        raise HTTPException(status_code=401, detail="Supabase returned an invalid user.") from error
+    return UUID(user["id"])
+
+
+@app.get("/api/mfa/status")
+def mfa_status(session: tuple[dict, dict] = Depends(validated_session)):
+    claims, user = session
+    return {
+        "verified": claims.get("aal") == "aal2" or email_verified(claims, user),
+        "email_available": eligible_email_session(claims, user) is not None,
+    }
+
+
+@app.post("/api/mfa/email/send")
+def email_mfa_send(session: tuple[dict, dict] = Depends(validated_session)):
+    send_email_code(*session)
+    return {"sent": True}
+
+
+@app.post("/api/mfa/email/verify")
+def email_mfa_verify(request: EmailCode, session: tuple[dict, dict] = Depends(validated_session)):
+    verify_email_code(*session, request.code)
+    return {"verified": True}
 
 
 class ImportRequest(BaseModel):

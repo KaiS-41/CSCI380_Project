@@ -17,3 +17,17 @@ review the affected days in **Schedule preview**. **Apply** saves the changes
 in one transaction. The draft stays in the current browser tab and **Undo**
 discards it. The first **Show calendar** load creates your **MyTime** calendar.
 
+
+## Email verification at sign-in
+
+Run `email_mfa.sql` once against the local Supabase database using Studio's SQL
+Editor. Use the Supabase Postgres connection for the FastAPI backend. Configure
+the existing SMTP settings in `.env` and set `EMAIL_MFA_SECRET` to a random
+server-side secret generated with `python -c "import secrets; print(secrets.token_hex(32))"`.
+Restart FastAPI. Keep the secret and SMTP credentials in `.env`.
+
+After signing in with a password, an account with a confirmed email address
+can choose **Email → Send email code** on the verification page. Use the
+configured SMTP inbox for testing. The code expires after five minutes. MyTime
+remembers successful email verification for up to twelve hours in the same
+Supabase session. The Chrome extension continues to use authenticator codes.
