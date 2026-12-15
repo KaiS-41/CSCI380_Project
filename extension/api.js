@@ -216,8 +216,8 @@ async function buildSchedule() {
   }
 
   const [events, calendars] = await Promise.all([
-    request("/api/events"),
-    request("/api/calendars"),
+    request("/api/events?include_personal=true"),
+    request("/api/calendars?include_personal=true"),
   ]);
 
   const tasks = events
