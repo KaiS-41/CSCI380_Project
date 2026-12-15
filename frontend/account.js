@@ -6,8 +6,9 @@ const initialResetMode = initialUrl.searchParams.get("mode") === "reset";
 const recoveryRequestedInitially = initialUrl.hash === "#reset"
     || initialHashParams.get("type") === "recovery"
     || initialUrl.searchParams.get("type") === "recovery"
-    || initialUrl.searchParams.has("code")
     || initialResetMode;
+let recoveryUserId = null;
+let resetReady = false;
 let activeFactorId = null;
 
 function showAuthStatus(message, isError = false) {
@@ -18,9 +19,12 @@ function showAuthStatus(message, isError = false) {
 
 function routeToView() {
     const requestedView = location.hash.slice(1).split(/[?&]/, 1)[0];
-    const view = loginViews.includes(requestedView)
+    const requested = loginViews.includes(requestedView)
         ? requestedView
-        : initialResetMode ? "reset" : "login";
+        : "login";
+    const view = requested === "reset" && !resetReady
+        ? activeFactorId ? "2fa" : "forgot"
+        : requested;
     loginViews.forEach((name) => {
         document.getElementById(name).hidden = name !== view;
     });
@@ -128,17 +132,34 @@ function showTotpChallenge() {
     card.querySelector("button.primary").disabled = false;
     document.getElementById("code").value = "";
     location.hash = "2fa";
-    showAuthStatus("Open your authenticator app and enter the current 6-digit code.");
+    showAuthStatus(recoveryUserId
+        ? "Enter the 6-digit code from your authenticator app to reset your password."
+        : "Open your authenticator app and enter the current 6-digit code.");
 }
 
-async function routeAuthenticatedSession(client) {
+function finishAuthentication() {
+    if (recoveryUserId) {
+        resetReady = true;
+        location.hash = "reset";
+        routeToView();
+        showAuthStatus("");
+    } else {
+        redirectAfterSignIn();
+    }
+}
+
+async function routeAuthenticatedSession(client, recoveryId = null) {
+    recoveryUserId = recoveryId;
+    resetReady = false;
+    activeFactorId = null;
     const { data: assurance, error: assuranceError } =
         await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (assuranceError) {
         throw assuranceError;
     }
-    if (assurance.currentLevel === "aal2") {
-        redirectAfterSignIn();
+    if (assurance.currentLevel === "aal2" ||
+        (recoveryId && assurance.currentLevel === "aal1" && assurance.nextLevel === "aal1")) {
+        finishAuthentication();
         return;
     }
 
@@ -148,6 +169,10 @@ async function routeAuthenticatedSession(client) {
         activeFactorId = verifiedFactor.id;
         showTotpChallenge();
         return;
+    }
+
+    if (recoveryId) {
+        throw new Error("No supported authenticator is available for recovery. Contact support.");
     }
 
     for (const factor of factors.filter((item) => item.status === "unverified")) {
@@ -197,7 +222,7 @@ async function verifyTotpCode(code) {
     if (assurance.currentLevel !== "aal2") {
         throw new Error("Supabase did not confirm the second authentication factor.");
     }
-    redirectAfterSignIn();
+    finishAuthentication();
 }
 
 document.getElementById("2fa").querySelector("button.primary").addEventListener("click", async (event) => {
@@ -311,10 +336,18 @@ document.getElementById("reset-form").addEventListener("submit", (event) => {
             throw new Error("The passwords do not match.");
         }
         const client = await getClient();
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError || !resetReady || !recoveryUserId || data.session?.user.id !== recoveryUserId) {
+            throw new Error("Your recovery session has changed. Request a new reset link.");
+        }
         const { error } = await client.auth.updateUser({ password });
         if (error) {
             throw error;
         }
+        recoveryUserId = null;
+        resetReady = false;
+        form.reset();
+        history.replaceState(null, "", location.pathname);
         showAuthStatus("Password updated. You can now log in.");
         location.hash = "login";
     });
@@ -324,24 +357,27 @@ window.addEventListener("hashchange", routeToView);
 routeToView();
 
 getClient().then(async (client) => {
-    let recoveryRequested = recoveryRequestedInitially;
-    client.auth.onAuthStateChange((event) => {
+    let recoverySession;
+    client.auth.onAuthStateChange((event, session) => {
         if (event === "PASSWORD_RECOVERY") {
-            recoveryRequested = true;
-            location.hash = "reset";
+            recoverySession = session;
         }
     });
     const { data, error } = await client.auth.getSession();
     if (error) {
         throw error;
     }
-    if (recoveryRequested) {
-        if (location.hash !== "#reset") {
-            location.hash = "reset";
+    if (recoveryRequestedInitially || recoverySession) {
+        // The SDK may consume the implicit callback before the listener runs.
+        // A reset URL alone must never select a previously signed-in account.
+        const token = recoverySession?.access_token ?? initialHashParams.get("access_token");
+        if (!token || token !== data.session?.access_token) {
+            location.hash = "forgot";
+            showAuthStatus("This reset link is invalid or expired. Request a new link.", true);
+            return;
         }
-        return;
-    }
-    if (data.session) {
+        await routeAuthenticatedSession(client, data.session.user.id);
+    } else if (data.session) {
         await routeAuthenticatedSession(client);
     }
 }).catch((error) => {
