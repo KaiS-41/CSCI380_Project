@@ -314,7 +314,12 @@ progress::-moz-progress-bar { background: var(--fill); border-radius: 8px; }
 .person { min-width: 0; gap: 9px; }
 .invite-preview { border: 1px solid #ece7ff; border-radius: 10px; background: #f7f4ff; padding: 14px; margin-bottom: 12px; }
 .invite-preview p { color: var(--muted); margin-top: 5px; font-size: 13px; }
-.witness-for { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.witness-for { display: grid; gap: 10px; }
+.witness-for-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.witness-for-item .person { overflow-wrap: anywhere; }
+.witness-day-filter { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 13px; font-weight: 650; }
+.witness-day-filter input { width: auto; }
+.placeholder-note.error { color: #a13d55; border-color: #e4b7c1; }
 .back { margin-bottom: 15px; }
 .witness-heading { align-items: center; }
 .witness-heading .person { gap: 12px; }
