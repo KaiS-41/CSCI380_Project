@@ -231,7 +231,7 @@ async function buildSchedule() {
         start: hhmm(start),
         end: isToday(end) ? hhmm(end) : "23:59", // events that run past midnight end at 23:59 today
         priority: "",
-        fixed: true, // it came from your calendar
+        fixed: e.imported, // true = from an imported calendar, false = added in MyTime
         done: local.doneKeys.includes(eventKey(e)),
       };
     });
@@ -264,9 +264,12 @@ const api = {
     return buildSchedule();
   },
 
-  // TODO backend: call the AI endpoint when it exists (POST /api/schedules/generate)
-  async generateDay() {
-    return buildSchedule();
+  // US-01: open AI chat with a "plan my day" request typed in, ready to send.
+  // The AI chat page (POST /api/ai-calendar/chat) builds the plan and saves it when you click Apply.
+  generateDay() {
+    const prompt =
+      "Plan my day for today. Keep my existing events where they are and fit in time for my goals.";
+    this.openDashboard("/ai-chat.html?prompt=" + encodeURIComponent(prompt));
   },
 
   async logout() {
@@ -292,6 +295,7 @@ const api = {
       { email, password },
       config,
     );
+    // Supabase has no "list factors" endpoint for users. The user record includes them.
     const user = await authRequest(
       "/auth/v1/user",
       null,

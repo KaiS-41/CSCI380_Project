@@ -2,6 +2,7 @@ import base64
 import binascii
 import json
 import os
+from typing import Literal
 from uuid import UUID
 from urllib.parse import urlsplit
 
@@ -252,11 +253,46 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
                      select * from schedule where trashed_at is null and not imported and %s
                  )
             select source_id, event_id, title, start, "end", all_day, location,
-                   calendar, imported_at, imported
+                   calendar, imported_at, imported, completion_status, reminder_minutes
             from visible order by start, imported_at desc
             """,
             (user_id, user_id, include_personal),
         ).fetchall()
+
+
+class EventCompletion(BaseModel, extra="forbid"):
+    completion_status: Literal["not done", "done"]
+
+
+class EventReminder(BaseModel, extra="forbid"):
+    reminder_minutes: Literal[0, 10, 15, 30, 60, 120, 1440] | None
+
+
+@app.patch("/api/events/{event_id}", status_code=204)
+def update_event(
+    event_id: UUID, change: EventCompletion | EventReminder, user_id: UUID = Depends(authenticated_user)
+):
+    if isinstance(change, EventCompletion):
+        assignment, value = "completion_status = %s", change.completion_status
+    else:
+        assignment, value = "reminder_minutes = %s", change.reminder_minutes
+    with get_conn() as conn:
+        params = (value, event_id, user_id)
+        result = conn.execute(
+            f"""update imported_events e set {assignment}
+                from imported_calendar_sources s
+                where e.event_id = %s and s.user_id = %s
+                  and s.calendar_id = e.source_id and e.trashed_at is null""",
+            params,
+        )
+        if not result.rowcount:
+            result = conn.execute(
+                f"""update calendar_events set {assignment}
+                    where event_id = %s and user_id = %s and trashed_at is null""",
+                params,
+            )
+        if not result.rowcount:
+            raise HTTPException(status_code=404, detail="This event is no longer on the calendar.")
 
 
 @app.get("/api/calendar-labels")

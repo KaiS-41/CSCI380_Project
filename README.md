@@ -1,16 +1,47 @@
 # CSCI380_Project
 
+## Run MyTime locally
 
-RUN "pip install -r requirements.txt" to install all reqs onto machine.
+You’ll need Python 3.10 or newer and a Supabase project with email/password sign-up enabled.
 
+1. From the repository root, create a virtual environment and install the dependencies.
 
-Make sure: schedule is public available in settings such as google calendar. Use the link containing .ics
+   ```sh
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install -r requirements.txt
+   ```
+
+   On Windows PowerShell, use `py -m venv .venv` and `.\.venv\Scripts\Activate.ps1` for the first two commands.
+
+2. Copy [`.env.example`](.env.example) to `.env` in the repository root and fill in these values from your Supabase project.
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | PostgreSQL connection string, including the database password. Use the session pooler connection string if your network cannot reach the direct connection. |
+   | `SUPABASE_URL` | Project URL, such as `https://your-project.supabase.co`. Omit the `/rest/v1` suffix. |
+   | `SUPABASE_ANON_KEY` | The project’s publishable key or legacy anon key. |
+
+3. Run [`schema.sql`](schema.sql) in the SQL Editor for the same Supabase project.
+
+4. Start the app from the repository root.
+
+   ```sh
+   python -m uvicorn backend.main:app --reload
+   ```
+
+5. Open [http://localhost:8000](http://localhost:8000) and create an account or sign in. If Supabase requires email confirmation, confirm your address before signing in.
+
+To import a calendar, use an iCal (`.ics`) URL the server can fetch without signing in. For the optional Chrome extension, keep the server running and load the [`extension/`](extension/) folder using **Load unpacked** in `chrome://extensions` with Developer mode enabled.
 
 ## MyTime AI calendar
 
-Run the updated `schema.sql` against the application's PostgreSQL database and
-set `OPENAI_API_KEY` in the backend's `.env`. Set `OPENAI_MODEL` to override
-the default `gpt-4.1-mini`.
+Set `OPENAI_API_KEY` in the root `.env` to use OpenAI for AI scheduling.
+Set `GEMINI_API_KEY` to enable Gemini when an OpenAI request fails or
+when the server has no OpenAI key. A fallback turn sends its chat and calendar
+context to Gemini. Restart the server after updating the configuration.
+`OPENAI_MODEL` and `GEMINI_MODEL` override the defaults of `gpt-4.1-mini` and
+`gemini-3.5-flash-lite`, respectively.
 
 Sign in and open **AI Chat**. Ask to add, move, or remove an event, then
 review the affected days in **Schedule preview**. **Apply** saves the changes

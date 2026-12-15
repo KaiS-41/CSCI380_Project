@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Settings · MyTime</title>
+        <script src="theme.js"></script>
         <link rel="stylesheet" href="styles.css">
     </head>
     <body data-auth-required="true">
@@ -60,7 +61,7 @@
                                 <p id="calendar-list-status" class="settings-status" role="status" aria-live="polite">Loading calendars...</p>
                                 <ul id="imported-calendar-list" class="calendar-source-list"></ul>
                             </div>
-                            <button type="button" aria-disabled="true" class="button ">Sign in with Google (to save)</button>
+                            <!-- <button type="button" aria-disabled="true" class="button ">Sign in with Google (to save)</button> -->
                         </div>
                     </section>
                     <section class="panel box settings-card">
@@ -135,9 +136,9 @@
                             <span class="icon icon-sun" aria-hidden="true"></span>Appearance + language
                         </h2>
                         <div class="settings-fields">
-                            <div class="row two">
-                                <button type="button" aria-disabled="true" class="button tint">Light</button>
-                                <button type="button" aria-disabled="true" class="button ">Dark</button>
+                            <div class="row two" role="group" aria-label="Color theme">
+                                <button type="button" data-theme-choice="light" aria-pressed="true" class="button tint">Light</button>
+                                <button type="button" data-theme-choice="dark" aria-pressed="false" class="button">Dark</button>
                             </div>
                             <button type="button" aria-disabled="true" class="button ">Language ⌄</button>
                         </div>
