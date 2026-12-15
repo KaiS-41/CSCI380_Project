@@ -105,6 +105,14 @@ class EventLabelSelection(BaseModel):
     label_ids: set[UUID] = Field(max_length=1)
 
 
+class EventCompletionSelection(BaseModel):
+    completion_status: Literal["pending", "in_progress", "completed"]
+
+
+class EventPrioritySelection(BaseModel):
+    priority_score: int | None = Field(default=None, ge=0)
+
+
 @app.get("/api/health")
 def health():
     with get_conn() as conn:
@@ -223,11 +231,28 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
                      union all
                      select * from schedule where trashed_at is null and not imported and %s
                  )
+            select visible.source_id, visible.event_id, visible.title, visible.start,
+                   visible."end", visible.all_day, visible.location, visible.calendar,
+                   visible.imported_at, visible.imported,
+                   case when visible.imported then imported_event.completion_status
+                        else app_event.completion_status end as completion_status,
+                   case when visible.imported then imported_event.priority_score
+                        else app_event.priority_score end as priority_score
+            from visible
+            left join calendar_events app_event
+              on app_event.event_id = visible.event_id
+             and app_event.user_id = %s
+             and not visible.imported
+            left join imported_events imported_event
+              on imported_event.event_id = visible.event_id
+             and imported_event.source_id = visible.source_id
+             and visible.imported
+            order by visible.start, visible.imported_at desc
             select source_id, event_id, title, start, "end", all_day, location,
                    calendar, imported_at, imported, completion_status, reminder_minutes
             from visible order by start, imported_at desc
             """,
-            (user_id, user_id, include_personal),
+            (user_id, user_id, include_personal, user_id),
         ).fetchall()
 
 
@@ -296,6 +321,78 @@ def calendar_labels(user_id: UUID = Depends(authenticated_user)):
         ],
         "assignments": {str(event_id): label_ids for event_id, label_ids in assignments},
     }
+
+
+@app.put("/api/events/{event_id}/completion")
+def save_event_completion(
+    event_id: UUID,
+    selection: EventCompletionSelection,
+    user_id: UUID = Depends(authenticated_user),
+):
+    with get_conn() as conn:
+        updated = conn.execute(
+            """
+            update imported_events event
+            set completion_status = %s
+            where event.event_id = %s
+              and event.trashed_at is null
+              and exists (
+                  select 1 from imported_calendar_sources source
+                  where source.calendar_id = event.source_id and source.user_id = %s
+              )
+            returning completion_status
+            """,
+            (selection.completion_status, event_id, user_id),
+        ).fetchone()
+        if updated is None:
+            updated = conn.execute(
+                """
+                update calendar_events
+                set completion_status = %s
+                where event_id = %s and user_id = %s and trashed_at is null
+                returning completion_status
+                """,
+                (selection.completion_status, event_id, user_id),
+            ).fetchone()
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Event unavailable.")
+    return {"completion_status": updated[0]}
+
+
+@app.put("/api/events/{event_id}/priority")
+def save_event_priority(
+    event_id: UUID,
+    selection: EventPrioritySelection,
+    user_id: UUID = Depends(authenticated_user),
+):
+    with get_conn() as conn:
+        updated = conn.execute(
+            """
+            update imported_events event
+            set priority_score = %s
+            where event.event_id = %s
+              and event.trashed_at is null
+              and exists (
+                  select 1 from imported_calendar_sources source
+                  where source.calendar_id = event.source_id and source.user_id = %s
+              )
+            returning priority_score
+            """,
+            (selection.priority_score, event_id, user_id),
+        ).fetchone()
+        if updated is None:
+            updated = conn.execute(
+                """
+                update calendar_events
+                set priority_score = %s
+                where event_id = %s and user_id = %s and trashed_at is null
+                returning priority_score
+                """,
+                (selection.priority_score, event_id, user_id),
+            ).fetchone()
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Event unavailable.")
+    return {"priority_score": updated[0]}
 
 
 @app.put("/api/events/{event_id}/labels", status_code=204)
