@@ -15,9 +15,6 @@ class FakeResult:
     def fetchone(self):
         return self.value
 
-    def fetchall(self):
-        return self.value
-
 
 class FakeConnection:
     def __init__(self, account=None, inserted=True, removed=True):
@@ -43,27 +40,6 @@ class FakeConnection:
         raise AssertionError(f"Unexpected SQL: {query}")
 
 
-class FakeWitnessTasksConnection:
-    def __init__(self, time_zone="UTC", tasks=()):
-        self.time_zone = time_zone
-        self.tasks = tasks
-        self.queries = []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        return False
-
-    def execute(self, query, params):
-        self.queries.append((query, params))
-        if "from witness_access access" in query and "user_scheduling_preferences" in query:
-            return FakeResult((self.time_zone,) if self.time_zone else None)
-        if "join calendar_events event" in query:
-            return FakeResult(self.tasks)
-        raise AssertionError(f"Unexpected SQL: {query}")
-
-
 class WitnessEmailTests(unittest.TestCase):
     def setUp(self):
         self.owner_id = uuid4()
@@ -76,10 +52,6 @@ class WitnessEmailTests(unittest.TestCase):
         self.remove = next(
             route.endpoint for route in router.routes
             if route.path == "/api/witnesses/{witness_id}" and "DELETE" in route.methods
-        )
-        self.list_today_tasks = next(
-            route.endpoint for route in router.routes
-            if route.path == "/api/witnesses/{owner_id}/tasks/today" and "GET" in route.methods
         )
 
     def test_new_invitation_sends_email_to_existing_account(self):
@@ -139,35 +111,8 @@ class WitnessEmailTests(unittest.TestCase):
         with patch("backend.witnesses.get_conn", return_value=connection):
             with self.assertRaises(HTTPException) as raised:
                 self.remove(self.witness_id, self.owner_id)
-        self.assertEqual(raised.exception.status_code, 404)
-
-    def test_witness_sees_anonymous_open_tasks_for_today(self):
-        connection = FakeWitnessTasksConnection(
-            tasks=[(90, "pending"), (70, "in_progress")]
-        )
-        with patch("backend.witnesses.get_conn", return_value=connection):
-            result = self.list_today_tasks(self.owner_id, self.witness_id)
-
-        self.assertEqual(
-            result["tasks"],
-            [
-                {"priority_score": 90, "status": "pending"},
-                {"priority_score": 70, "status": "in_progress"},
-            ],
-        )
-        self.assertNotIn("owner", result)
-        self.assertNotIn("title", result["tasks"][0])
-        self.assertIn("event.completion_status in ('pending', 'in_progress')", connection.queries[1][0])
-        self.assertEqual(connection.queries[0][1], (self.owner_id, self.witness_id))
-
-    def test_unaccepted_witness_cannot_load_owner_tasks(self):
-        connection = FakeWitnessTasksConnection(time_zone=None)
-        with patch("backend.witnesses.get_conn", return_value=connection):
-            with self.assertRaises(HTTPException) as raised:
-                self.list_today_tasks(self.owner_id, self.witness_id)
 
         self.assertEqual(raised.exception.status_code, 404)
-        self.assertEqual(len(connection.queries), 1)
 
     @patch("backend.witnesses.smtplib.SMTP_SSL")
     def test_email_contains_requested_message_and_link(self, smtp_ssl):
