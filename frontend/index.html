@@ -69,8 +69,12 @@
                 <select id="event-label-options" aria-label="Event label"></select>
               </fieldset>
               <p id="event-label-status" role="status" hidden></p>
+              <p id="event-completion-status" class="settings-status" role="status" hidden></p>
+              <p id="event-completion-note" class="muted" hidden>
+                Completion is saved in MyTime and does not change the imported calendar.
+              </p>
               <div class="row two">
-                <label class="check"><input type="checkbox" disabled>Done</label>
+                <label class="check"><input id="event-completion" type="checkbox" disabled>Done</label>
                 <button type="button" aria-disabled="true" class="button">Notify ⌄</button>
               </div>
               <button id="trash-event" type="button" aria-disabled="true" class="button full danger">
