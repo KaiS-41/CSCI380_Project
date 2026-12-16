@@ -370,7 +370,9 @@ const api = {
 
   // Open a page of the web app in a new tab.
   openDashboard(path = "") {
-    const url = CONFIG.DASHBOARD_URL + path;
+    const destination = new URL(CONFIG.DASHBOARD_URL + path);
+    destination.searchParams.set("v", "email-mfa");
+    const url = destination.href;
     if (typeof chrome !== "undefined" && chrome.tabs)
       chrome.tabs.create({ url });
     else window.open(url, "_blank");

@@ -16,11 +16,26 @@ class EmailCode(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-def eligible_email_session(claims, user):
-    key = os.environ.get("EMAIL_MFA_SECRET", "").encode()
-    if len(key) < 32 or not user.get("email_confirmed_at") or not user.get("email"):
+def email_mfa_key(user):
+    if not user.get("email_confirmed_at") or not user.get("email") or user.get("is_anonymous"):
         return None
-    if claims.get("aal") != "aal1" or user.get("is_anonymous"):
+    key = os.environ.get("EMAIL_MFA_SECRET", "").encode()
+    return key if len(key) >= 32 else None
+
+
+def email_mfa_configured(user):
+    if not email_mfa_key(user):
+        return False
+    try:
+        smtp_settings()
+    except HTTPException:
+        return False
+    return True
+
+
+def eligible_email_session(claims, user):
+    key = email_mfa_key(user)
+    if not key or claims.get("aal") != "aal1":
         return None
     methods = claims.get("amr", [])
     if not any(isinstance(entry, dict) and entry.get("method") == "password" for entry in methods):

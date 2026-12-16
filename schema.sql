@@ -1,9 +1,17 @@
+-- MyTime database setup and upgrades. Run this entire file in Supabase SQL Editor.
+-- Requires Supabase Auth (auth.users) and the anon and authenticated roles.
+-- Back up existing projects first. Legacy statuses are converted below.
+-- For events with multiple labels only the lowest label ID is retained.
+begin;
+set local search_path = public;
+
+-- Imported calendars and events
 create table if not exists imported_calendar_sources (
   calendar_id  uuid primary key default gen_random_uuid(),
   user_id      uuid references auth.users(id) on delete cascade,
   name         text not null,
   ics_url      text not null,
-  created_at   timestamptz not null default now()    
+  created_at   timestamptz not null default now()
 );
 
 alter table imported_calendar_sources
@@ -15,30 +23,16 @@ create index if not exists imported_calendar_sources_user_id_idx
 create table if not exists imported_events (
   event_id     uuid primary key default gen_random_uuid(),
   source_id    uuid not null references imported_calendar_sources(calendar_id) on delete cascade,
-  uid          text not null,               
+  uid          text not null,
   title        text not null,
   start_utc    timestamptz not null,
   end_utc      timestamptz not null,
   all_day      boolean not null default false,
-  location     text, 
-  completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed')),
+  location     text,
   trashed_at timestamptz,
   unique (source_id, uid, start_utc)
 );
 
--- Needs since imported events not treated the same. Forgot the priroity
-alter table imported_events
-  add column if not exists priority_score integer check (priority_score >= 0),
-  add column if not exists completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed')),
-  add column if not exists reminder_minutes integer
-    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
-
-
--- Below commands and reasons:
--- Blocks Supabase's REST API from reading tables for privacy concerns
--- Python backend connects directly, so isn't unaffected.
 alter table imported_calendar_sources enable row level security;
 alter table imported_events enable row level security;
 
@@ -61,11 +55,6 @@ create table if not exists calendar_events (
   end_utc timestamptz not null check (end_utc >= start_utc),
   all_day boolean not null default false,
   location text,
-  priority_score integer check (priority_score >= 0),
-  completion_status text not null default 'pending'
-    check (completion_status in ('pending', 'in_progress', 'completed')),
-  reminder_minutes integer
-    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440)),
   trashed_at timestamptz,
   foreign key (user_id, calendar_id)
     references calendars(user_id, calendar_id) on delete cascade,
@@ -74,18 +63,24 @@ create table if not exists calendar_events (
 
 create index if not exists calendar_events_owner_calendar_start_idx
   on calendar_events (user_id, calendar_id, start_utc);
-  
--- Changed entirely
+
+-- Add event fields on both new and older installations.
 alter table imported_events
+  add column if not exists priority_score integer check (priority_score >= 0),
+  add column if not exists trashed_at timestamptz,
+  add column if not exists reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440)),
+  add column if not exists completion_status text not null default 'pending',
   drop constraint if exists imported_events_completion_status_check;
 alter table calendar_events
+  add column if not exists priority_score integer check (priority_score >= 0),
+  add column if not exists trashed_at timestamptz,
+  add column if not exists reminder_minutes integer
+    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440)),
+  add column if not exists completion_status text not null default 'pending',
   drop constraint if exists calendar_events_completion_status_check;
-alter table imported_events
-  add column if not exists reminder_minutes integer
-    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
-alter table calendar_events
-  add column if not exists reminder_minutes integer
-    check (reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+
+-- Convert the old two-state values before enforcing the new status checks.
 update imported_events
   set completion_status = case completion_status
     when 'done' then 'completed'
@@ -173,6 +168,18 @@ create table if not exists user_scheduling_preferences (
   time_zone text not null check (btrim(time_zone) <> '')
 );
 
+alter table user_scheduling_preferences
+  add column if not exists email_enabled boolean not null default false,
+  add column if not exists default_reminder_minutes integer not null default 30
+    check (default_reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+
+alter table calendar_events
+  add column if not exists reminder_disabled boolean not null default false,
+  add column if not exists emailed_for_start timestamptz;
+alter table imported_events
+  add column if not exists reminder_disabled boolean not null default false,
+  add column if not exists emailed_for_start timestamptz;
+
 -- ISO weekdays run from Monday (1) to Sunday (7).
 -- Split a window that crosses midnight into one row per day.
 create table if not exists user_scheduling_windows (
@@ -248,8 +255,6 @@ alter table imported_event_labels enable row level security;
 create unique index if not exists calendars_mytime_owner_idx
   on calendars (user_id) where kind = 'personal' and name = 'MyTime';
 
-begin;
-
 alter table calendar_labels
   add column if not exists color text not null default '#5145BD'
   check (color ~ '^#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$');
@@ -269,5 +274,26 @@ create unique index if not exists calendar_event_labels_single_idx
 
 create unique index if not exists imported_event_labels_single_idx
   on imported_event_labels (event_id);
+
+-- Email verification for password sign-in. Only the backend accesses this schema.
+create schema if not exists mytime_private;
+revoke all on schema mytime_private from public, anon, authenticated;
+
+create table if not exists mytime_private.email_mfa_challenges (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  session_id uuid not null,
+  email text not null,
+  digest bytea,
+  created_at timestamptz not null default now(),
+  failed_attempts integer not null default 0,
+  verified_at timestamptz
+);
+
+create index if not exists email_mfa_user_created_idx
+  on mytime_private.email_mfa_challenges(user_id, created_at desc);
+
+create index if not exists email_mfa_session_idx
+  on mytime_private.email_mfa_challenges(session_id);
 
 commit;

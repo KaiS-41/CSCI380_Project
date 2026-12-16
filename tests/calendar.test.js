@@ -54,6 +54,13 @@ function calendar(loadResponse) {
     return { element, run, saves, context };
 }
 
+test("plain-text server errors show a calendar error", async () => {
+    const failed = calendar(new Response("Internal Server Error", { status: 500 }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(failed.element("calendar-status").textContent,
+        "Could not load events: The server could not load calendar events.");
+});
+
 test("weekly progress distinguishes a failed load from an empty week", async () => {
     const failed = calendar({ ok: false, json: async () => ({}) });
     const empty = calendar({ ok: true, json: async () => [] });
@@ -112,8 +119,13 @@ test("reminders fire once at the selected offset and can be disabled", async () 
     assert.equal(alert.hidden, true);
     notify.value = "off";
     await notify.change();
+    assert.equal(notify.value, "off");
+    notify.value = "";
+    await notify.change();
+    assert.equal(notify.value, "");
     assert.deepEqual(saves, [
-        ["/api/events/a", { reminder_minutes: 30 }],
-        ["/api/events/a", { reminder_minutes: null }],
+        ["/api/events/a", { reminder_minutes: 30, reminder_disabled: false }],
+        ["/api/events/a", { reminder_minutes: null, reminder_disabled: true }],
+        ["/api/events/a", { reminder_minutes: null, reminder_disabled: false }],
     ]);
 });

@@ -120,6 +120,9 @@ const addLabelButton = document.getElementById("add-label");
 const addGoalButton = document.getElementById("add-goal");
 const saveButton = document.getElementById("save-settings-button");
 const saveStatus = document.getElementById("save-settings-status");
+const emailEnabled = document.getElementById("notification-email");
+const reminderMinutes = document.getElementById("notification-minutes");
+let savedNotifications;
 const schedulingStart = document.getElementById("scheduling-start");
 const schedulingEnd = document.getElementById("scheduling-end");
 const schedulingTimeZone = document.getElementById("scheduling-time-zone");
@@ -134,9 +137,20 @@ const removedLabels = new Set();
 
 const defaultLabelColor = "#5145BD";
 
+function newRowId() {
+    // Browsers omit randomUUID on non-local HTTP development servers.
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    return Array.from(bytes, (byte, index) =>
+        ([4, 6, 8, 10].includes(index) ? "-" : "") + byte.toString(16).padStart(2, "0"),
+    ).join("");
+}
+
 function appendLabel(label = {}) {
     const row = document.getElementById("label-row").content.firstElementChild.cloneNode(true);
-    row.dataset.id = label.label_id ?? crypto.randomUUID();
+    row.dataset.id = label.label_id ?? newRowId();
     row.elements.namedItem("name").value = label.name ?? "";
     row.elements.namedItem("color").value = label.color ?? defaultLabelColor;
     row.addEventListener("submit", (event) => {
@@ -154,7 +168,7 @@ function appendLabel(label = {}) {
 
 function appendGoal(goal = {}) {
     const row = document.getElementById("goal-row").content.firstElementChild.cloneNode(true);
-    row.dataset.id = goal.goal_id ?? crypto.randomUUID();
+    row.dataset.id = goal.goal_id ?? newRowId();
     const [title, hours] = row.querySelectorAll("input");
     title.value = goal.title ?? "";
     hours.value = goal.hours ?? "";
@@ -249,12 +263,19 @@ addGoalButton.addEventListener("click", () => appendGoal());
 
 saveButton.addEventListener("click", async () => {
     const controls = [saveButton, addLabelButton, addGoalButton, schedulingStart, schedulingEnd,
+        emailEnabled, reminderMinutes,
         ...goalList.querySelectorAll("input, select, button"),
         ...labelList.querySelectorAll("input, button")];
     try {
         const goals = changedRows(goalList, readGoal, savedGoals, "goal_id");
         const labels = changedRows(labelList, readLabel, savedLabels, "label_id");
         const scheduling = changedScheduling();
+        const notifications = {
+            email_enabled: emailEnabled.checked,
+            default_reminder_minutes: Number(reminderMinutes.value),
+        };
+        const notificationsChanged = notifications.email_enabled !== savedNotifications.email_enabled
+            || notifications.default_reminder_minutes !== savedNotifications.default_reminder_minutes;
         controls.forEach((control) => { control.disabled = true; });
         saveStatus.textContent = "Saving...";
         await requestJson("/api/personalization", {
@@ -266,6 +287,7 @@ saveButton.addEventListener("click", async () => {
                 removed_goals: [...removedGoals],
                 removed_labels: [...removedLabels],
                 scheduling,
+                notifications: notificationsChanged ? { ...notifications, time_zone: timeZone } : undefined,
             }),
         });
         removedGoals.forEach((id) => savedGoals.delete(id));
@@ -279,6 +301,7 @@ saveButton.addEventListener("click", async () => {
             if (label) row.elements.namedItem("color").value = label.color;
         }
         if (scheduling) renderScheduling(scheduling);
+        savedNotifications = notifications;
         saveStatus.textContent = "Saved.";
     } catch (error) {
         saveStatus.textContent = error.message;
@@ -288,8 +311,21 @@ saveButton.addEventListener("click", async () => {
 });
 
 async function loadSettings() {
+    const loadError = document.getElementById("settings-load-error");
+    const timeout = setTimeout(() => {
+        loadError.querySelector("p").textContent = "Settings are taking longer than expected.";
+        loadError.hidden = false;
+    }, 15000);
     try {
-        const { goals, labels, scheduling } = await requestJson("/api/personalization");
+        const { goals, labels, scheduling, notifications } = await requestJson("/api/personalization", {
+            cache: "no-store",
+        });
+        if (!notifications) {
+            throw new Error("The server did not return notification settings. Restart the updated backend.");
+        }
+        savedNotifications = notifications;
+        emailEnabled.checked = notifications.email_enabled;
+        reminderMinutes.value = String(notifications.default_reminder_minutes);
         renderScheduling(scheduling);
         for (const { goal_id, title, hours, priority } of goals) {
             const goal = { goal_id, title, hours, priority };
@@ -308,9 +344,16 @@ async function loadSettings() {
         if (!labels.length) labelListStatus.textContent = "No labels yet.";
         addLabelButton.disabled = addGoalButton.disabled = saveButton.disabled = false;
         schedulingStart.disabled = schedulingEnd.disabled = false;
+        emailEnabled.disabled = reminderMinutes.disabled = false;
+        loadError.hidden = true;
     } catch (error) {
+        loadError.querySelector("p").textContent = `Could not load settings. ${error.message}`;
+        loadError.hidden = false;
+        reminderMinutes.style.cursor = "not-allowed";
         labelListStatus.textContent = "Could not load goals and labels.";
         saveStatus.textContent = error.message;
+    } finally {
+        clearTimeout(timeout);
     }
 }
 
