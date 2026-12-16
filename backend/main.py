@@ -16,10 +16,11 @@ from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
 from .email_mfa import EmailCode, eligible_email_session, email_verified, send_email_code, verify_email_code
 from .importer import fetch_ics, normalize_url, parse_events
-from .personalization import personalization_router
+from .personalization import ReminderMinutes, personalization_router
+from .reminders import reminder_lifespan
 from .witnesses import witnesses_router
 
-app = FastAPI()
+app = FastAPI(lifespan=reminder_lifespan)
 
 # Will use supabase for auth. Data will be unaffected
 def supabase_config():
@@ -264,6 +265,8 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
                    visible."end", visible.all_day, visible.location, visible.calendar,
                    visible.imported_at, visible.imported, visible.completion_status,
                    visible.reminder_minutes,
+                   coalesce(imported_event.reminder_disabled, app_event.reminder_disabled)
+                       as reminder_disabled,
                    case when visible.imported then imported_event.priority_score
                         else app_event.priority_score end as priority_score
             from visible
@@ -282,16 +285,18 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
 
 
 class EventReminder(BaseModel, extra="forbid"):
-    reminder_minutes: Literal[0, 10, 15, 30, 60, 120, 1440] | None
+    reminder_minutes: ReminderMinutes | None
+    reminder_disabled: bool = False
 
 
 @app.patch("/api/events/{event_id}", status_code=204)
 def update_event(
     event_id: UUID, change: EventReminder, user_id: UUID = Depends(authenticated_user)
 ):
-    assignment, value = "reminder_minutes = %s", change.reminder_minutes
+    assignment = "reminder_minutes = %s, reminder_disabled = %s"
     with get_conn() as conn:
-        params = (value, event_id, user_id)
+        params = (None if change.reminder_disabled else change.reminder_minutes,
+                  change.reminder_disabled, event_id, user_id)
         result = conn.execute(
             f"""update imported_events e set {assignment}
                 from imported_calendar_sources s
