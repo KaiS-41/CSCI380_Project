@@ -7,6 +7,8 @@ const source = fs.readFileSync(require.resolve("../frontend/account.js"), "utf8"
 async function openAccount({
     url = "?mode=reset#type=recovery&access_token=link",
     currentLevel = "aal1", nextLevel = "aal2",
+    preferred = "totp",
+    verified = false,
 } = {}) {
     const location = new URL(url, "https://example.org/account.html");
     location.replace = path => location.href = new URL(path, location).href;
@@ -40,9 +42,18 @@ async function openAccount({
             },
         },
     };
+    const requests = [];
     const window = {
         location, scrollTo() {}, addEventListener() {},
-        mytimeAuth: { getClient: () => ({ auth }) },
+        mytimeAuth: {
+            pageUrl: path => path,
+            getClient: () => ({ auth }),
+            async mfaRequest(client, path, body) {
+                requests.push(path);
+                if (path === "status") return { email_available: true, preferred_method: preferred, verified };
+                if (path === "email/verify" && body.code !== "123456") throw new Error("Invalid code");
+            },
+        },
     };
     await vm.runInNewContext(source, {
         window, location, URL, URLSearchParams, history: { replaceState() {} },
@@ -59,7 +70,7 @@ async function openAccount({
         const button = element("2fabutton.primary");
         await button.click({ currentTarget: button });
     }
-    return { location, updates, session, submit, verify };
+    return { location, updates, session, submit, verify, requests, element };
 }
 
 test("recovery requires a valid code before updating the password", async () => {
@@ -96,4 +107,30 @@ test("ordinary login still continues to the schedule after MFA", async () => {
     const page = await openAccount({ url: "" });
     await page.verify("123456");
     assert.equal(page.location.pathname, "/index.html");
+});
+
+test("a verified session retries AI Chat only once and preserves the prompt", async () => {
+    for (const currentLevel of ["aal1", "aal2"]) {
+        const open = next => openAccount({
+            url: "?mfa=required&next=" + encodeURIComponent(next), verified: true, currentLevel,
+        });
+        const first = await open("/ai-chat.html?prompt=Plan%20my%20day");
+        assert.equal(first.location.pathname, "/ai-chat.html");
+        assert.equal(first.location.searchParams.get("prompt"), "Plan my day");
+        const second = await open(first.location.pathname + first.location.search);
+        assert.equal(second.location.pathname, "/account.html");
+        assert.match(second.element("auth-status").textContent, /sign in again/);
+    }
+});
+
+test("preferred email sign-in requires sending and verifying the code", async () => {
+    const page = await openAccount({ url: "", preferred: "email" });
+    assert.equal(page.element("send-email-code").hidden, false);
+    assert.equal(page.element("code").disabled, true);
+    await page.element("send-email-code").click();
+    await page.verify("000000");
+    assert.equal(page.location.hash, "#2fa");
+    await page.verify("123456");
+    assert.equal(page.location.pathname, "/index.html");
+    assert.deepEqual(page.requests, ["status", "email/send", "email/verify", "email/verify"]);
 });

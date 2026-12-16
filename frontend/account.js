@@ -18,6 +18,8 @@ let emailAvailable = false;
 let emailSent = false;
 let selectedMethod = "totp";
 let mfaBusy = false;
+let recoveryUserId = null;
+let resetReady = false;
 
 function showAuthStatus(message, isError = false) {
     authStatus.textContent = message;
@@ -40,14 +42,29 @@ function routeToView() {
     window.scrollTo(0, 0);
 }
 
-function getNextPath() {
-    // for login, either redirect to next or the schedule/homepage
-    const next = new URLSearchParams(location.search).get("next");
-    return next && next.startsWith("/") && !next.startsWith("//") ? next : "/index.html";
-}
-
-function redirectAfterSignIn() {
-    location.replace(getNextPath());
+function finishAuthentication(automatic = false) {
+    if (recoveryUserId) {
+        resetReady = true;
+        showAuthStatus("");
+        location.hash = "reset";
+        return;
+    }
+    const next = initialUrl.searchParams.get("next");
+    const destination = new URL(next?.startsWith("/") ? next : "/index.html", initialUrl);
+    if (destination.origin !== initialUrl.origin || destination.pathname === "/account.html") {
+        location.replace(window.mytimeAuth.pageUrl("/index.html"));
+        return;
+    }
+    // An older cached page can reject a session the server already verified.
+    // Fetch fresh HTML once, then stop if it sends us straight back.
+    if (automatic && next) {
+        if (destination.searchParams.has("_authRetry")) {
+            showAuthStatus("The requested page could not confirm your session. Please sign in again.", true);
+            return;
+        }
+        destination.searchParams.set("_authRetry", "1");
+    }
+    location.replace(window.mytimeAuth.pageUrl(destination.href));
 }
 
 async function getTotpFactors(client) {
@@ -58,7 +75,7 @@ async function getTotpFactors(client) {
     if (!Array.isArray(data.totp)) {
         throw new Error("Supabase returned an invalid authenticator factor list.");
     }
-    return data.totp;
+    return data.all?.filter(factor => factor.factor_type === "totp") ?? data.totp;
 }
 
 function showTotpSetup(factor) {
@@ -148,35 +165,39 @@ async function chooseMethod(method, client) {
         : "Open your authenticator app and enter the current 6-digit code.");
 }
 
-async function routeAuthenticatedSession(client) {
+async function routeAuthenticatedSession(client, recoveryId = null, automatic = false) {
+    recoveryUserId = recoveryId;
+    resetReady = false;
     const { data: assurance, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
     if (error) {
         throw error;
     }
     if (assurance.currentLevel === "aal2" ||
         (recoveryId && assurance.currentLevel === "aal1" && assurance.nextLevel === "aal1")) {
-        finishAuthentication();
+        finishAuthentication(automatic);
         return;
     }
 
-    const status = await window.mytimeAuth.mfaRequest(client, "status");
+    // A recovery link cannot substitute for an enrolled Supabase factor.
+    const status = recoveryId ? {} : await window.mytimeAuth.mfaRequest(client, "status");
     if (status.verified) {
-        redirectAfterSignIn();
+        finishAuthentication(automatic);
         return;
     }
-    emailAvailable = status.email_available;
+    emailAvailable = Boolean(status.email_available);
     emailSent = false;
     emailButton.textContent = "Send email code";
     pendingEnrollment = null;
     const factors = await getTotpFactors(client);
     activeFactorId = factors.find((factor) => factor.status === "verified")?.id ?? null;
-    await chooseMethod(activeFactorId || !emailAvailable ? "totp" : "email", client);
-    updateMfaControls();
+    const preferEmail = emailAvailable && status.preferred_method === "email";
+    await runMfaAction(() => chooseMethod(preferEmail ? "email" : "totp", client));
 }
 
 async function enrollTotp(client) {
     const factors = await getTotpFactors(client);
-    for (const factor of factors.filter((item) => item.status === "unverified")) {
+    for (const factor of factors.filter((item) => item.status === "unverified"
+        && item.friendly_name === "MyTime authenticator")) {
         const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
         if (error) {
             throw error;
@@ -248,7 +269,7 @@ methodPicker.addEventListener("change", (event) => {
 });
 
 emailButton.addEventListener("click", () => {
-    runMfaAction(async () => {
+    return runMfaAction(async () => {
         await window.mytimeAuth.mfaRequest(await getClient(), "email/send", {});
         emailSent = true;
         emailButton.textContent = "Resend email code";
@@ -258,7 +279,7 @@ emailButton.addEventListener("click", () => {
 });
 
 verifyButton.addEventListener("click", () => {
-    runMfaAction(async () => {
+    return runMfaAction(async () => {
         const code = codeInput.value.trim();
         if (selectedMethod === "totp") {
             await verifyTotpCode(code);
@@ -268,7 +289,7 @@ verifyButton.addEventListener("click", () => {
             throw new Error("Enter the 6-digit code from your email.");
         }
         await window.mytimeAuth.mfaRequest(await getClient(), "email/verify", { code });
-        redirectAfterSignIn();
+        finishAuthentication();
     });
 });
 
@@ -412,7 +433,7 @@ getClient().then(async (client) => {
         }
         await routeAuthenticatedSession(client, data.session.user.id);
     } else if (data.session) {
-        await routeAuthenticatedSession(client);
+        await routeAuthenticatedSession(client, null, true);
     }
 }).catch((error) => {
     showAuthStatus(error instanceof Error ? error.message : "Could not connect to Supabase.", true);

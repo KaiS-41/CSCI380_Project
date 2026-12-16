@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 
 from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
-from .email_mfa import EmailCode, eligible_email_session, email_verified, send_email_code, verify_email_code
+from .email_mfa import (EmailCode, eligible_email_session, email_mfa_configured,
+                        email_verified, send_email_code, verify_email_code)
 from .importer import fetch_ics, normalize_url, parse_events
 from .personalization import ReminderMinutes, personalization_router
 from .reminders import reminder_lifespan
@@ -105,9 +106,13 @@ def authenticated_user(session: tuple[dict, dict] = Depends(validated_session)) 
 @app.get("/api/mfa/status")
 def mfa_status(session: tuple[dict, dict] = Depends(validated_session)):
     claims, user = session
+    configured = email_mfa_configured(user)
+    preferred = (user.get("user_metadata") or {}).get("mytime_mfa_method")
     return {
         "verified": claims.get("aal") == "aal2" or email_verified(claims, user),
-        "email_available": eligible_email_session(claims, user) is not None,
+        "email_configured": configured,
+        "email_available": configured and eligible_email_session(claims, user) is not None,
+        "preferred_method": "email" if preferred == "email" and configured else "totp",
     }
 
 
@@ -609,5 +614,14 @@ app.include_router(personalization_router(authenticated_user))
 app.include_router(ai_calendar_router(authenticated_user))
 app.include_router(witnesses_router(authenticated_user))
 
+class FrontendFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        # Keep the page and its session checks in sync across deployments.
+        if path == "." or path.endswith((".html", ".js")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Must come last so it doesn't shadow the /api routes
-app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+app.mount("/", FrontendFiles(directory="frontend", html=True), name="frontend")
