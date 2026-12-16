@@ -54,6 +54,13 @@ function calendar(loadResponse) {
     return { element, run, saves, context };
 }
 
+test("plain-text server errors show a calendar error", async () => {
+    const failed = calendar(new Response("Internal Server Error", { status: 500 }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(failed.element("calendar-status").textContent,
+        "Could not load events: The server could not load calendar events.");
+});
+
 test("weekly progress distinguishes a failed load from an empty week", async () => {
     const failed = calendar({ ok: false, json: async () => ({}) });
     const empty = calendar({ ok: true, json: async () => [] });
