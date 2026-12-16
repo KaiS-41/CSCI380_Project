@@ -192,6 +192,33 @@ button:disabled {
   cursor: wait;
 }
 
+/* Styles for the send code button */
+#send-email-code {
+  min-height: 44px;
+  margin: 0 0 20px;
+  padding: 10px 16px;
+  border: 1px solid #bacbea;
+  border-radius: 8px;
+  background: #ecf1fa;
+  color: #233f75;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#send-email-code:hover:not(:disabled) {
+  background: #dfe8f8;
+  border-color: #8da8dc;
+}
+
+#send-email-code:focus-visible {
+  outline: 2px solid #345c9e;
+  outline-offset: 3px;
+}
+
+#send-email-code:disabled {
+  cursor: wait;
+}
 :root[data-theme="dark"] header { border-bottom-color: #393c52; }
 :root[data-theme="dark"] .card { border-color: #393c52; }
 :root[data-theme="dark"] .foot { border-top-color: #393c52; }
