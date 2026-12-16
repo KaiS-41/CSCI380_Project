@@ -158,12 +158,23 @@
                         </h2>
                         <div class="settings-fields">
                             <h3>2FA method</h3>
-                            <div class="row three">
-                                <button type="button" aria-disabled="true" class="button ">App</button>
-                                <button type="button" aria-disabled="true" class="button ">SMS</button>
-                                <button type="button" aria-disabled="true" class="button ">Email</button>
+                            <div class="row three" role="group" aria-label="Preferred sign-in method">
+                                <button type="button" id="mfa-app" aria-pressed="true" class="button tint" disabled>App</button>
+                                <button type="button" id="mfa-sms" class="button" disabled>SMS <small>Coming soon</small></button>
+                                <button type="button" id="mfa-email" aria-pressed="false" class="button" disabled>Email</button>
                             </div>
-                            <button type="button" aria-disabled="true" class="button ">Change password</button>
+                            <p id="mfa-status" class="settings-status" role="status"></p>
+                            <button type="button" id="change-password" class="button" aria-expanded="false" aria-controls="password-panel">Change password</button>
+                            <div id="password-panel" hidden>
+                                <form id="change-password-form" class="settings-fields" method="post">
+                                    <label>Current password<input id="current-password" type="password" autocomplete="current-password" required></label>
+                                    <label>New password<input id="new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+                                    <label>Confirm new password<input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required></label>
+                                    <label id="password-code-label" hidden><span></span><input id="password-code" inputmode="numeric" autocomplete="one-time-code" disabled required></label>
+                                    <button type="submit" class="button primary">Update password</button>
+                                </form>
+                            </div>
+                            <p id="password-status" class="settings-status" role="status" hidden></p>
                         </div>
                     </section>
                 </div>
@@ -174,7 +185,8 @@
             </main>
         </div>
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-        <script src="auth.js"></script>
+        <script src="auth.js?v=email-mfa-2"></script>
+        <script src="security.js?v=2"></script>
         <script src="settings.js?v=email-reminders-2"></script>
     </body>
 </html>

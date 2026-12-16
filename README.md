@@ -64,7 +64,21 @@ in one transaction. The draft stays in the current browser tab and **Undo**
 discards it. The first **Show calendar** load creates your **MyTime** calendar.
 
 
-## Email verification at sign-in
+## Security settings
+
+In **Settings → Security**, choose **App** (default) or **Email**. The choice
+saves immediately to your Supabase account and selects the first method shown
+at your next password sign-in. You can still switch methods during sign-in.
+App setup displays a QR code if you have no verified authenticator. SMS is
+unavailable.
+
+Use **Change password** to enter your current password and confirm the new one.
+Complete any extra verification requested by Supabase. To enforce current
+password verification on the server, enable [Require current password when
+changing password](https://supabase.com/docs/guides/auth/password-security)
+in the Supabase project.
+
+### Email verification at sign-in
 
 The main schema creates the private email verification table. Configure
 the existing SMTP settings in `.env` and set `EMAIL_MFA_SECRET` to a random

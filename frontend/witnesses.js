@@ -117,7 +117,7 @@ function renderAcceptedInvitations(invitations) {
         person.append(avatar, identity);
 
         const viewLink = document.createElement("a");
-        viewLink.href = `witness-view.html?owner_id=${encodeURIComponent(invitation.owner_id)}`;
+        viewLink.href = mytimeAuth.pageUrl(`witness-view.html?owner_id=${encodeURIComponent(invitation.owner_id)}`);
         viewLink.className = "button tint";
         viewLink.textContent = "View progress";
         entry.append(person, viewLink);
