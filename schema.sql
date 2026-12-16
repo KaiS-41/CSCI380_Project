@@ -168,6 +168,18 @@ create table if not exists user_scheduling_preferences (
   time_zone text not null check (btrim(time_zone) <> '')
 );
 
+alter table user_scheduling_preferences
+  add column if not exists email_enabled boolean not null default false,
+  add column if not exists default_reminder_minutes integer not null default 30
+    check (default_reminder_minutes in (0, 10, 15, 30, 60, 120, 1440));
+
+alter table calendar_events
+  add column if not exists reminder_disabled boolean not null default false,
+  add column if not exists emailed_for_start timestamptz;
+alter table imported_events
+  add column if not exists reminder_disabled boolean not null default false,
+  add column if not exists emailed_for_start timestamptz;
+
 -- ISO weekdays run from Monday (1) to Sunday (7).
 -- Split a window that crosses midnight into one row per day.
 create table if not exists user_scheduling_windows (

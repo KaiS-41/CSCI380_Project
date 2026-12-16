@@ -99,17 +99,26 @@
                         <div class="settings-fields">
                             <div class="row two">
                                 <label class="check">
-                                    <input type="checkbox">Email
+                                    <input id="notification-email" type="checkbox" disabled>Email
                                 </label>
                                 <label class="check">
                                     <input type="checkbox">SMS
                                 </label>
                             </div>
                             <input type="tel" aria-label="Phone number" placeholder="Phone number">
-                            <button type="button" aria-disabled="true" class="button ">Notify me 30 min before ⌄</button>
-                            <label class="check">
-                                <input type="checkbox">Notify me when nudged
-                            </label>
+                            <select id="notification-minutes" class="button" aria-label="Default email reminder" disabled>
+                                <option value="0">Notify me at start</option>
+                                <option value="10">Notify me 10 min before</option>
+                                <option value="15">Notify me 15 min before</option>
+                                <option value="30" selected>Notify me 30 min before</option>
+                                <option value="60">Notify me 1 hour before</option>
+                                <option value="120">Notify me 2 hours before</option>
+                                <option value="1440">Notify me 1 day before</option>
+                            </select>
+                            <div id="settings-load-error" hidden>
+                                <p class="settings-status error" role="alert"></p>
+                                <a href="settings.html">Retry loading settings</a>
+                            </div>
                         </div>
                     </section>
                     <section class="panel box settings-card">
@@ -166,6 +175,6 @@
         </div>
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="auth.js"></script>
-        <script src="settings.js"></script>
+        <script src="settings.js?v=email-reminders-2"></script>
     </body>
 </html>

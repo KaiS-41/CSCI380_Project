@@ -34,6 +34,21 @@ You’ll need Python 3.10 or newer and a Supabase project with email/password si
 
 To import a calendar, use an iCal (`.ics`) URL the server can fetch without signing in. For the optional Chrome extension, keep the server running and load the [`extension/`](extension/) folder using **Load unpacked** in `chrome://extensions` with Developer mode enabled.
 
+## Event email reminders
+
+For an existing installation with event reminders, run [email_reminders.sql](email_reminders.sql)
+once in Supabase. New installations include these columns in `schema.sql`.
+Use the witness email configuration in `.env` and keep FastAPI running.
+
+In Settings, check Email, choose a lead time, and click Save. Email starts disabled
+and the initial lead time is 30 minutes. An event's Default option uses that
+setting. A specific time overrides it, and Off silences that event. Browser
+reminders still require an explicit event time and an open calendar.
+
+The server checks every 15 seconds. It retries missed reminders until the event
+starts, with a five-minute grace period for at-start reminders. It skips completed
+and trashed events and records successful delivery for each event start time.
+
 ## MyTime AI calendar
 
 Set `OPENAI_API_KEY` in the root `.env` to use OpenAI for AI scheduling.

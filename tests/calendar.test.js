@@ -119,8 +119,13 @@ test("reminders fire once at the selected offset and can be disabled", async () 
     assert.equal(alert.hidden, true);
     notify.value = "off";
     await notify.change();
+    assert.equal(notify.value, "off");
+    notify.value = "";
+    await notify.change();
+    assert.equal(notify.value, "");
     assert.deepEqual(saves, [
-        ["/api/events/a", { reminder_minutes: 30 }],
-        ["/api/events/a", { reminder_minutes: null }],
+        ["/api/events/a", { reminder_minutes: 30, reminder_disabled: false }],
+        ["/api/events/a", { reminder_minutes: null, reminder_disabled: true }],
+        ["/api/events/a", { reminder_minutes: null, reminder_disabled: false }],
     ]);
 });
