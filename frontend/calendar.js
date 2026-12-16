@@ -669,14 +669,14 @@ async function loadCalendarEvents() {
             mytimeAuth.apiFetch("/api/calendars?include_personal=true"),
         ]);
         const [events, calendars] = await Promise.all([
-            eventsResponse.json(),
-            calendarsResponse.json(),
+            eventsResponse.json().catch(() => null),
+            calendarsResponse.json().catch(() => null),
         ]);
         if (!eventsResponse.ok) {
-            throw new Error(events.detail || "The server could not load calendar events.");
+            throw new Error(events?.detail || "The server could not load calendar events.");
         }
         if (!calendarsResponse.ok) {
-            throw new Error(calendars.detail || "The server could not load calendars.");
+            throw new Error(calendars?.detail || "The server could not load calendars.");
         }
         if (!Array.isArray(events) || !Array.isArray(calendars)) {
             throw new Error("The server returned an invalid calendar response.");

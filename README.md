@@ -22,7 +22,7 @@ You’ll need Python 3.10 or newer and a Supabase project with email/password si
    | `SUPABASE_URL` | Project URL, such as `https://your-project.supabase.co`. Omit the `/rest/v1` suffix. |
    | `SUPABASE_ANON_KEY` | The project’s publishable key or legacy anon key. |
 
-3. Run [`schema.sql`](schema.sql) in the SQL Editor for the same Supabase project.
+3. Run the entire [`schema.sql`](schema.sql) in the SQL Editor for the same Supabase project. This single script includes email MFA. Back up existing projects first. The upgrade converts `done` to `completed` and `not done` to `pending`. If an event has multiple labels, it keeps only the assignment with the lowest label ID.
 
 4. Start the app from the repository root.
 
@@ -51,8 +51,7 @@ discards it. The first **Show calendar** load creates your **MyTime** calendar.
 
 ## Email verification at sign-in
 
-Run `email_mfa.sql` once against the local Supabase database using Studio's SQL
-Editor. Use the Supabase Postgres connection for the FastAPI backend. Configure
+The main schema creates the private email verification table. Configure
 the existing SMTP settings in `.env` and set `EMAIL_MFA_SECRET` to a random
 server-side secret generated with `python -c "import secrets; print(secrets.token_hex(32))"`.
 Restart FastAPI. Keep the secret and SMTP credentials in `.env`.
