@@ -16,7 +16,9 @@ let pendingMfaSession = null;
 // and falls back to localStorage if you open popup.html directly in a browser tab to preview it.
 const storage = {
   hasChrome() {
-    return typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
+    return (
+      typeof chrome !== "undefined" && chrome.storage && chrome.storage.local
+    );
   },
   async get(key) {
     if (this.hasChrome()) {
@@ -42,7 +44,8 @@ async function loadLocal() {
     return { ...LOCAL_DEFAULTS, loggedIn: false, user: null, session: null };
   }
   const saved = await storage.get(`mytimeLocal:${session.user.id}`);
-  const name = session.user.user_metadata?.username || session.user.email || "Account";
+  const name =
+    session.user.user_metadata?.username || session.user.email || "Account";
   return {
     ...LOCAL_DEFAULTS,
     ...(saved || {}),
@@ -54,7 +57,9 @@ async function loadLocal() {
 
 async function saveLocal(local) {
   if (local.user?.id) {
-    await storage.set(`mytimeLocal:${local.user.id}`, { doneKeys: local.doneKeys });
+    await storage.set(`mytimeLocal:${local.user.id}`, {
+      doneKeys: local.doneKeys,
+    });
   }
 }
 
@@ -67,7 +72,13 @@ async function getSupabaseConfig() {
   return data;
 }
 
-async function authRequest(path, payload, config, accessToken, method = "POST") {
+async function authRequest(
+  path,
+  payload,
+  config,
+  accessToken,
+  method = "POST",
+) {
   const headers = { apikey: config.supabase_anon_key };
   if (method !== "GET") headers["Content-Type"] = "application/json";
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -78,7 +89,13 @@ async function authRequest(path, payload, config, accessToken, method = "POST") 
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.msg || data.message || data.error_description || data.error || "Supabase sign-in failed.");
+    throw new Error(
+      data.msg ||
+        data.message ||
+        data.error_description ||
+        data.error ||
+        "Supabase sign-in failed.",
+    );
   }
   return data;
 }
@@ -102,13 +119,17 @@ async function getValidSession() {
         );
         const updatedSession = {
           ...refreshed,
-          expires_at: refreshed.expires_at || Math.floor(Date.now() / 1000) + refreshed.expires_in,
+          expires_at:
+            refreshed.expires_at ||
+            Math.floor(Date.now() / 1000) + refreshed.expires_in,
         };
         await storage.set("mytimeAuthSession", updatedSession);
         return updatedSession;
       } catch (error) {
         await storage.remove("mytimeAuthSession");
-        throw new Error("Your session expired. Please log in again.", { cause: error });
+        throw new Error("Your session expired. Please log in again.", {
+          cause: error,
+        });
       }
     })();
   }
@@ -127,7 +148,9 @@ async function request(path, options = {}) {
   try {
     response = await fetch(CONFIG.API_URL + path, { ...options, headers });
   } catch (error) {
-    throw new Error("Can't reach the MyTime server. Is the backend running?", { cause: error });
+    throw new Error("Can't reach the MyTime server. Is the backend running?", {
+      cause: error,
+    });
   }
   let data = null;
   try {
@@ -140,18 +163,29 @@ async function request(path, options = {}) {
       await storage.remove("mytimeAuthSession");
       throw new Error("Your session expired. Please log in again.");
     }
-    if (response.status === 403 && data?.detail === "Complete multi-factor authentication to continue.") {
+    if (
+      response.status === 403 &&
+      data?.detail === "Complete multi-factor authentication to continue."
+    ) {
       await storage.remove("mytimeAuthSession");
-      throw new Error("Please log in again and complete authenticator verification.");
+      throw new Error(
+        "Please log in again and complete authenticator verification.",
+      );
     }
-    throw new Error((data && data.detail) || `Server error (${response.status})`);
+    throw new Error(
+      (data && data.detail) || `Server error (${response.status})`,
+    );
   }
   return data;
 }
 
 // "14:05" style time in your own time zone.
 function hhmm(date) {
-  return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+  return (
+    String(date.getHours()).padStart(2, "0") +
+    ":" +
+    String(date.getMinutes()).padStart(2, "0")
+  );
 }
 
 function isToday(date) {
@@ -172,7 +206,13 @@ function eventKey(event) {
 async function buildSchedule() {
   const local = await loadLocal();
   if (!local.loggedIn) {
-    return { loggedIn: false, user: local.user, calendars: [], tasks: [], lastSynced: null };
+    return {
+      loggedIn: false,
+      user: local.user,
+      calendars: [],
+      tasks: [],
+      lastSynced: null,
+    };
   }
 
   const [events, calendars] = await Promise.all([
@@ -263,8 +303,16 @@ const api = {
       session.access_token,
       "GET",
     );
-    const factors = Array.isArray(user.factors) ? user.factors : [];
-    const factor = factors.find((item) => item.factor_type === "totp" && item.status === "verified");
+    const factors = user.factors ?? [];
+    if (!Array.isArray(factors)) {
+      throw new Error(
+        "Supabase returned an invalid authenticator factor list.",
+      );
+    }
+    const factor = factors.find(
+      (item) => item.factor_type === "totp" && item.status === "verified",
+    );
+
     if (!factor) {
       return { mfaSetupRequired: true };
     }
@@ -274,7 +322,9 @@ const api = {
 
   async verifyMfa(code) {
     if (!pendingMfaSession) {
-      throw new Error("Please sign in again before entering an authenticator code.");
+      throw new Error(
+        "Please sign in again before entering an authenticator code.",
+      );
     }
     const { config, factorId, session } = pendingMfaSession;
     const challenge = await authRequest(
@@ -295,8 +345,9 @@ const api = {
     const updatedSession = {
       ...session,
       ...verifiedSession,
-      expires_at: verifiedSession.expires_at
-        || Math.floor(Date.now() / 1000) + verifiedSession.expires_in,
+      expires_at:
+        verifiedSession.expires_at ||
+        Math.floor(Date.now() / 1000) + verifiedSession.expires_in,
     };
     await storage.set("mytimeAuthSession", updatedSession);
     pendingMfaSession = null;
@@ -319,13 +370,20 @@ const api = {
 
   // Open a page of the web app in a new tab.
   openDashboard(path = "") {
-    const url = CONFIG.DASHBOARD_URL + path;
-    if (typeof chrome !== "undefined" && chrome.tabs) chrome.tabs.create({ url });
+    const destination = new URL(CONFIG.DASHBOARD_URL + path);
+    destination.searchParams.set("v", "email-mfa");
+    const url = destination.href;
+    if (typeof chrome !== "undefined" && chrome.tabs)
+      chrome.tabs.create({ url });
     else window.open(url, "_blank");
   },
 
   openOptions() {
-    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.openOptionsPage) {
+    if (
+      typeof chrome !== "undefined" &&
+      chrome.runtime &&
+      chrome.runtime.openOptionsPage
+    ) {
       chrome.runtime.openOptionsPage();
     } else {
       window.open("options.html", "_blank");

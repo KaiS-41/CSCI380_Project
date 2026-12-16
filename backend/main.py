@@ -14,11 +14,14 @@ from pydantic import BaseModel, Field
 
 from .ai_calendar import EVENTS_SQL, ai_calendar_router, ensure_mytime_calendar
 from .db import get_conn
+from .email_mfa import (EmailCode, eligible_email_session, email_mfa_configured,
+                        email_verified, send_email_code, verify_email_code)
 from .importer import fetch_ics, normalize_url, parse_events
-from .personalization import personalization_router
+from .personalization import ReminderMinutes, personalization_router
+from .reminders import reminder_lifespan
 from .witnesses import witnesses_router
 
-app = FastAPI()
+app = FastAPI(lifespan=reminder_lifespan)
 
 # Will use supabase for auth. Data will be unaffected
 def supabase_config():
@@ -43,7 +46,7 @@ def supabase_config():
     return url, anon_key
 
 
-def authenticated_user(authorization: str | None = Header(default=None)) -> UUID:
+def validated_session(authorization: str | None = Header(default=None)) -> tuple[dict, dict]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Please sign in.")
 
@@ -81,16 +84,48 @@ def authenticated_user(authorization: str | None = Header(default=None)) -> UUID
         raise HTTPException(status_code=401, detail="Your session token is invalid.") from error
     if not isinstance(claims, dict):
         raise HTTPException(status_code=401, detail="Your session token is invalid.")
-    if claims.get("aal") != "aal2":
+    try:
+        user = response.json()
+        UUID(user["id"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=401, detail="Supabase returned an invalid user.") from error
+    return claims, user
+
+
+def authenticated_user(session: tuple[dict, dict] = Depends(validated_session)) -> UUID:
+    claims, user = session
+    if claims.get("aal") != "aal2" and not email_verified(claims, user):
         raise HTTPException(
             status_code=403,
             detail="Complete multi-factor authentication to continue.",
         )
 
-    try:
-        return UUID(response.json()["id"])
-    except (KeyError, TypeError, ValueError) as error:
-        raise HTTPException(status_code=401, detail="Supabase returned an invalid user.") from error
+    return UUID(user["id"])
+
+
+@app.get("/api/mfa/status")
+def mfa_status(session: tuple[dict, dict] = Depends(validated_session)):
+    claims, user = session
+    configured = email_mfa_configured(user)
+    preferred = (user.get("user_metadata") or {}).get("mytime_mfa_method")
+    return {
+        "verified": claims.get("aal") == "aal2" or email_verified(claims, user),
+        "email_configured": configured,
+        "email_available": configured and eligible_email_session(claims, user) is not None,
+        "preferred_method": "email" if preferred == "email" and configured else "totp",
+    }
+
+
+@app.post("/api/mfa/email/send")
+def email_mfa_send(session: tuple[dict, dict] = Depends(validated_session)):
+    send_email_code(*session)
+    return {"sent": True}
+
+
+@app.post("/api/mfa/email/verify")
+def email_mfa_verify(request: EmailCode, session: tuple[dict, dict] = Depends(validated_session)):
+    verify_email_code(*session, request.code)
+    return {"verified": True}
 
 
 class ImportRequest(BaseModel):
@@ -235,6 +270,8 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
                    visible."end", visible.all_day, visible.location, visible.calendar,
                    visible.imported_at, visible.imported, visible.completion_status,
                    visible.reminder_minutes,
+                   coalesce(imported_event.reminder_disabled, app_event.reminder_disabled)
+                       as reminder_disabled,
                    case when visible.imported then imported_event.priority_score
                         else app_event.priority_score end as priority_score
             from visible
@@ -253,16 +290,18 @@ def list_events(include_personal: bool = False, user_id: UUID = Depends(authenti
 
 
 class EventReminder(BaseModel, extra="forbid"):
-    reminder_minutes: Literal[0, 10, 15, 30, 60, 120, 1440] | None
+    reminder_minutes: ReminderMinutes | None
+    reminder_disabled: bool = False
 
 
 @app.patch("/api/events/{event_id}", status_code=204)
 def update_event(
     event_id: UUID, change: EventReminder, user_id: UUID = Depends(authenticated_user)
 ):
-    assignment, value = "reminder_minutes = %s", change.reminder_minutes
+    assignment = "reminder_minutes = %s, reminder_disabled = %s"
     with get_conn() as conn:
-        params = (value, event_id, user_id)
+        params = (None if change.reminder_disabled else change.reminder_minutes,
+                  change.reminder_disabled, event_id, user_id)
         result = conn.execute(
             f"""update imported_events e set {assignment}
                 from imported_calendar_sources s
@@ -575,5 +614,14 @@ app.include_router(personalization_router(authenticated_user))
 app.include_router(ai_calendar_router(authenticated_user))
 app.include_router(witnesses_router(authenticated_user))
 
+class FrontendFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        # Keep the page and its session checks in sync across deployments.
+        if path == "." or path.endswith((".html", ".js")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Must come last so it doesn't shadow the /api routes
-app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+app.mount("/", FrontendFiles(directory="frontend", html=True), name="frontend")

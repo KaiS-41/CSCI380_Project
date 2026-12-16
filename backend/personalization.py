@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from .db import get_conn
+from .witnesses import smtp_settings
 
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -60,9 +61,8 @@ class SchedulingWindow(BaseModel):
         return self
 
 
-class Scheduling(BaseModel):
+class TimeZoneSettings(BaseModel):
     time_zone: NonBlank
-    windows: list[SchedulingWindow]
 
     @field_validator("time_zone")
     @classmethod
@@ -74,7 +74,20 @@ class Scheduling(BaseModel):
         return value
 
 
+class Scheduling(TimeZoneSettings):
+    windows: list[SchedulingWindow]
+
+
+ReminderMinutes = Literal[0, 10, 15, 30, 60, 120, 1440]
+
+
+class Notifications(TimeZoneSettings):
+    email_enabled: bool
+    default_reminder_minutes: ReminderMinutes
+
+
 class SettingsChanges(BaseModel):
+    notifications: Notifications | None = None
     goals: list[SettingsGoal]
     labels: list[SettingsLabel]
     removed_goals: list[UUID]
@@ -135,7 +148,13 @@ def read_personalization(user_id: UUID) -> dict:
             (user_id,),
         ).fetchall()
         scheduling = read_scheduling(cursor, user_id)
+        notifications = cursor.execute(
+            """select email_enabled, default_reminder_minutes
+               from user_scheduling_preferences where user_id = %s""",
+            (user_id,),
+        ).fetchone()
     return {
+        "notifications": notifications or {"email_enabled": False, "default_reminder_minutes": 30},
         "goals": goals,
         "labels": label_rows,
         "scheduling": scheduling,
@@ -187,6 +206,19 @@ def personalization_router(authenticated_user) -> APIRouter:
                         raise HTTPException(status_code=404, detail="Label unavailable.")
                 if changes.scheduling is not None:
                     write_scheduling(conn, user_id, changes.scheduling)
+                if preferences := changes.notifications:
+                    if preferences.email_enabled:
+                        smtp_settings()
+                    conn.execute(
+                        """insert into user_scheduling_preferences
+                             (user_id, time_zone, email_enabled, default_reminder_minutes)
+                           values (%s, %s, %s, %s)
+                           on conflict (user_id) do update set
+                             email_enabled = excluded.email_enabled,
+                             default_reminder_minutes = excluded.default_reminder_minutes""",
+                        (user_id, preferences.time_zone, preferences.email_enabled,
+                         preferences.default_reminder_minutes),
+                    )
         except UniqueViolation as error:
             raise HTTPException(status_code=409, detail="Label names must be unique.") from error
 

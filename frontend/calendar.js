@@ -181,11 +181,11 @@ function renderSelectedEvent() {
     eventCompletion.checked = selectedEvent.completion_status === "completed";
     eventCompletion.disabled = savingEventCompletion.has(selectedEvent.event_id);
     eventNotify.disabled = savingEvents.has(selectedEvent);
-    eventNotify.value = selectedEvent.reminder_minutes ?? "";
+    eventNotify.value = selectedEvent.reminder_disabled ? "off" : selectedEvent.reminder_minutes ?? "";
     reminderNote.hidden = selectedEvent.reminder_minutes == null;
     reminderNote.textContent = eventCompletion.checked ? "Reminders pause while marked Done."
         : reminderTime(selectedEvent) <= Date.now() ? "This reminder time has passed."
-        : "Keep this calendar open for reminders.";
+        : "Keep this calendar open for browser reminders.";
     eventPriorityScore.value = selectedEvent.priority_score ?? "";
     eventPriorityScore.disabled = savingEventPriority.has(selectedEvent.event_id);
     saveEventPriorityButton.disabled = savingEventPriority.has(selectedEvent.event_id);
@@ -220,11 +220,12 @@ async function saveEventChange(change) {
 }
 
 eventNotify.addEventListener("change", () => {
-    const minutes = eventNotify.value === "off" ? null : Number(eventNotify.value);
+    const disabled = eventNotify.value === "off";
+    const minutes = disabled || !eventNotify.value ? null : Number(eventNotify.value);
     if (minutes != null && window.Notification?.permission === "default") {
         Notification.requestPermission().catch(() => {});
     }
-    return saveEventChange({ reminder_minutes: minutes });
+    return saveEventChange({ reminder_minutes: minutes, reminder_disabled: disabled });
 });
 
 function reminderTime(event) {
@@ -669,14 +670,14 @@ async function loadCalendarEvents() {
             mytimeAuth.apiFetch("/api/calendars?include_personal=true"),
         ]);
         const [events, calendars] = await Promise.all([
-            eventsResponse.json(),
-            calendarsResponse.json(),
+            eventsResponse.json().catch(() => null),
+            calendarsResponse.json().catch(() => null),
         ]);
         if (!eventsResponse.ok) {
-            throw new Error(events.detail || "The server could not load calendar events.");
+            throw new Error(events?.detail || "The server could not load calendar events.");
         }
         if (!calendarsResponse.ok) {
-            throw new Error(calendars.detail || "The server could not load calendars.");
+            throw new Error(calendars?.detail || "The server could not load calendars.");
         }
         if (!Array.isArray(events) || !Array.isArray(calendars)) {
             throw new Error("The server returned an invalid calendar response.");

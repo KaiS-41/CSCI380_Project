@@ -84,7 +84,7 @@
               <div class="row two">
                 <label class="check"><input id="event-completion" type="checkbox">Done</label>
                 <select id="event-notify" class="button" aria-label="Notify before event" aria-describedby="reminder-note">
-                  <option value="" hidden>Notify</option>
+                  <option value="">Default</option>
                   <option value="off">Off</option>
                   <option value="0">At start</option>
                   <option value="10">10 min</option>
@@ -120,7 +120,7 @@
     </main>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="auth.js"></script>
+  <script src="auth.js?v=email-mfa-2"></script>
   <script src="calendar.js?v=2"></script>
 </body>
 </html>
